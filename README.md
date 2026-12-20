@@ -1,0 +1,92 @@
+# ⌚ Watch-tracking: porównywarka cen zegarków
+
+Skrypt w Pythonie, który codziennie sprawdza ceny wybranych zegarków w polskich sklepach i u producentów. Pokazuje, gdzie zegarek jest dziś najtańszy, czy oferta jest dostępna i czy cena jest dobra na tle historii.
+
+Wyniki trafiają do jednego pliku Excela. Jest w nim lista modeli z najniższą ceną, warianty każdego modelu, ceny w każdym sklepie i pełna historia zmian.
+
+## Co robi
+
+- **Sprawdza ceny w 27 sklepach.** Są wśród nich polskie sklepy z zegarkami (np. zegarek.net, zegarki.pl, zegarownia.pl, apart.pl, timetrend.pl) i sklepy producentów (np. Tissot, Hamilton, Longines, Nomos, Junghans, Christopher Ward).
+- **Zna warianty modeli.** Model z listy, np. „Tissot PRX 40 Powermatic 80”, to rodzina wielu numerów katalogowych (kolory tarcz, paski, bransolety). Skrypt sprawdza każdy wariant i pokazuje najtańszy z tych, które dziś są dostępne.
+- **Nie pokazuje wyprzedanych ofert jako najtańszych.** Dostępność czyta ze strony produktu.
+- **Zapisuje historię cen.** Jeden wiersz to okres, w którym cena się nie zmieniała. Dzięki temu widać najniższą cenę w historii i średnią.
+- **Ocenia, czy zegarek jest wart swojej ceny.** Bierze pod uwagę klasę marki, ceny podobnych zegarków i obniżkę względem ceny regularnej. Oceny: SUPER, TAK, RACZEJ TAK, RACZEJ NIE. Podejrzanie niska cena dostaje ostrzeżenie.
+- **Przelicza waluty.** Ceny w EUR, USD, GBP, CHF i DKK przelicza po średnim kursie NBP. Do cen spoza UE dolicza VAT.
+
+## Wymagania
+
+- Python 3.9 lub nowszy
+- biblioteki: `requests`, `beautifulsoup4`, `openpyxl`, `lxml`
+
+```
+pip install requests beautifulsoup4 openpyxl lxml
+```
+
+## Użycie
+
+```
+python porownaj_zegarki.py                 # pełny przebieg: najpierw śledzone modele, potem wszystkie warianty
+python porownaj_zegarki.py --minuty 60     # strony produktów sprawdzane najwyżej przez 60 minut
+python porownaj_zegarki.py H70455140       # tylko wybrane: numer, nazwa wariantu lub modelu, producent
+python porownaj_zegarki.py --zapisz        # przepisuje zapamiętane ceny do Excela, bez internetu
+```
+
+Pełny przebieg trwa ok. 30-40 minut. `Ctrl+C` przerywa go i zapisuje to, co już zebrano.
+
+**Przed uruchomieniem zamknij `historia_cen.xlsx`.** Gdy plik jest otwarty w Excelu, skrypt nie może go zapisać. Ceny nie przepadają, bo są już w `ceny.db`, a do Excela trafią przy następnym uruchomieniu.
+
+### Automatyczne uruchamianie (Windows)
+
+`uruchom_codziennie.cmd` służy do startu z Harmonogramu zadań Windows. Uruchamia skrypt w swoim folderze, a po błędzie zostawia okno otwarte, żeby było widać, co się stało. Ścieżkę do Pythona w pierwszej linii trzeba dopasować do swojego komputera.
+
+## Plik wyników: `historia_cen.xlsx`
+
+| Arkusz | Zawartość |
+|---|---|
+| **Zegarki** | Jeden wiersz na model. Najniższa cena dziś, wariant, sklep, link, najniższa i średnia cena w historii, ocena. Kolumna **Śledzony** = „tak” oznacza modele sprawdzane w pierwszej kolejności. |
+| **Warianty** | Numery katalogowe każdego modelu, z ceną w każdym sklepie. Wiersze można dopisywać i usuwać ręcznie. |
+| **Sklepy** | Lista sklepów: czy sprawdzać, adres mapy strony, filtry adresów, uwagi. Tu włącza się i wyłącza sklepy. |
+| **Historia** | Wszystkie odczyty cen: od kiedy do kiedy, sklep, cena, dostępność, link. |
+| **Opis listy** | Uwagi do listy zegarków. |
+
+Lista modeli pochodzi z pliku `Zegarki męskie 500–10 000 zł – ceny regularne.xlsx`.
+
+## Jak to działa
+
+1. **Etap 1, modele śledzone.** Każdy wariant jest sprawdzany w każdym sklepie. Skrypt używa linków zapamiętanych z poprzednich przebiegów, a gdy ich nie ma, szuka strony produktu w mapie strony sklepu.
+2. **Etap 2, wszystkie warianty.** Skrypt przegląda mapy stron sklepów i dopasowuje adresy produktów do numerów katalogowych. Sklepy bez mapy strony (zegarownia.pl, zegaris.pl) czyta z list kategorii.
+3. **Odczyt ceny.** Cenę i dostępność skrypt bierze z danych strukturalnych strony (JSON-LD, mikrodane, meta tagi). Strony z innym produktem pod numerem zegarka, np. z samym paskiem, odrzuca.
+4. **Zapis.** Każdy odczyt trafia od razu do `ceny.db` (SQLite), a na koniec do Excela.
+
+## Zasady pobierania
+
+Projekt jest do użytku prywatnego i stara się nie obciążać sklepów:
+
+- respektuje `robots.txt`, w tym `Crawl-delay`;
+- robi najwyżej jedno zapytanie na 3 sekundy do jednego sklepu, a sklepy na Shopify mają jedną wspólną kolejkę;
+- nie obchodzi blokad, CAPTCHA ani ochrony typu Cloudflare. Sklep, który odmówi dostępu (401, 403, 429), jest pomijany przez 2 dni i trzeba go sprawdzić ręcznie;
+- nie pobiera danych z porównywarek cen (np. Ceneo);
+- mapy stron zapamiętuje na 30 dni, a listy kategorii na 12 godzin.
+
+## Struktura projektu
+
+| Plik | Rola |
+|---|---|
+| `porownaj_zegarki.py` | Główny skrypt: start, etap 1, odczyt cen ze stron, mapy stron, `robots.txt`, kursy walut |
+| `ceny_bazy.py` | Etap 2, baza `ceny.db`, zapis Excela, dopasowanie numerów |
+| `baza_zegarkow.py` | Listy kategorii zegarownia.pl i zegaris.pl, zasady zapisu numerów katalogowych |
+| `opinie.py` | Ocena, czy zegarek jest wart dzisiejszej ceny |
+| `postep.py` | Paski postępu w konsoli |
+| `uruchom_codziennie.cmd` | Start z Harmonogramu zadań Windows |
+| `ceny.db` | Zapamiętane linki i odczyty cen |
+| `historia_cen.xlsx` | Wyniki |
+
+Foldery `mapy_sklepow/` i `strony_sklepow/` oraz pliki `kursy.json` i `odmowy.json` to pamięć podręczna. Skrypt tworzy je sam i nie ma ich w repozytorium.
+
+## Ograniczenia
+
+- Skrypt nie widzi kodów rabatowych ani cen do negocjacji.
+- Ceny w obcej walucie są przybliżone: bez kosztów dostawy i ewentualnego cła.
+- Nowy produkt w sklepie może być niewidoczny do 30 dni, czyli do odświeżenia zapamiętanej mapy strony.
+- Części sklepów producentów (np. Seiko, Citizen, Casio, Oris) nie da się sprawdzać automatycznie: nie podają ceny w kodzie strony, blokują automaty albo nie mają mapy strony. Powody są w arkuszu **Sklepy**.
+- Ceny ze skryptu warto przed zakupem sprawdzić na stronie sklepu.
