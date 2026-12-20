@@ -24,7 +24,7 @@ Użytkownik chce kupić zegarek męski i znaleźć go w najniższej cenie w zauf
 
 ## Repozytorium (od 20.12.2026)
 
-Projekt leży w `Desktop\projekt\Watch-trancking`, czyli w repozytorium git użytkownika na GitHubie (Watch-trancking). Commity i push robi użytkownik. `.gitignore` pomija pamięć podręczną: `mapy_sklepow/`, `strony_sklepow/`, `kursy.json`, `odmowy.json`, `__pycache__/`. `ceny.db` i oba pliki Excela są w repozytorium. Zadanie w Harmonogramie wskazuje na `uruchom_codziennie.cmd` w tym folderze.
+Projekt leży w `Desktop\projekt\Watch-tracking`, czyli w repozytorium git użytkownika na GitHubie o tej samej nazwie (20.12.2026 zmieniona z Watch-trancking, folder i adres remote też). Commity i push robi użytkownik. `.gitignore` pomija pamięć podręczną: `mapy_sklepow/`, `strony_sklepow/`, `kursy.json`, `odmowy.json`, `__pycache__/`. `ceny.db` i oba pliki Excela są w repozytorium. Zadanie w Harmonogramie wskazuje na `uruchom_codziennie.cmd` w tym folderze.
 
 ## Wymagania użytkownika
 
@@ -77,7 +77,11 @@ Przed zapisem `uporzadkuj_widoki` (ceny_bazy.py) układa od nowa widok każdego 
 
 ## Skrypty
 
-Python 3.9+, zależności: `requests`, `beautifulsoup4`, `openpyxl`, `lxml`.
+Python 3.9+, zależności w `requirements.txt`: `requests`, `beautifulsoup4`, `openpyxl`, `lxml`.
+
+**Od 20.12.2026:**
+- **Logi.** `uruchom()` w porownaj_zegarki.py opakowuje `main()`: pełny tekst z okna trafia do `logi/RRRR-MM-DD_GGMMSS.txt` (zostaje `ZOSTAW_LOGOW` = 30), a jedna linia do `logi/przebiegi.txt` (start-koniec, polecenie, wynik, stan zapisu Excela z `ceny_bazy.ZAPIS`, liczba „!!”). `Dziennik` kopiuje stdout i stderr do pliku. Paski z postep.py rysują tylko w `Dziennik.konsola`, a do logu idzie ich stan na koniec etapu. `uruchom_codziennie.cmd` dopisuje do przebiegi.txt start i kod wyjścia. Folder `logi/` jest w .gitignore.
+- **Otwarty Excel.** Skrypt nie kończy już pracy na starcie, gdy plik jest otwarty. `zapisz_do_excela(..., czekaj=CZEKAJ_NA_EXCEL)` czeka do 60 min na zamknięcie (`poczekaj_na_plik`, co 15 s). Po etapie 1 pełnego przebiegu i w środku etapu 2 `czekaj=0`, bo końcowy zapis i tak obejmie te odczyty. Gdy plik zmienił się od wczytania (`skoroszyt.wczytany` z `wczytaj_skoroszyt`), jest wczytywany od nowa, żeby nie nadpisać zmian użytkownika. Wtedy przepadają tylko wpisy etapu 1 w „Jak skrypt szuka”.
 
 ```
 python porownaj_zegarki.py               # śledzone, potem wszystkie warianty (Ctrl+C przerywa i zapisuje)
@@ -91,7 +95,7 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 - `baza_zegarkow.py`: listy kategorii zegarownia.pl i zegaris.pl (`LISTY`, pamięć stron w `strony_sklepow/` na 12 h) oraz zasady numerów (`klucz_modelu`). Od 19.12.2026 nie uruchamia się go osobno: czytniki pięciu innych sklepów i odczyt szkła, wodoszczelności i średnicy usunięte.
 - `opinie.py`: opinia, czy zegarek wart dzisiejszej ceny.
 - `postep.py`: paski postępu.
-- `uruchom_codziennie.cmd`: start z Harmonogramu zadań Windows. Zadanie „Porownywarka cen zegarkow” (od 19.12.2026) działa codziennie o 12:00, tylko gdy użytkownik jest zalogowany. Ma ustawione: wybudzanie, nadrabianie pominiętego uruchomienia, limit 6 h, bez drugiej kopii naraz. Python: `C:\Users\kacpe\anaconda3\python.exe`. Po błędzie (np. gdy Excel jest otwarty) okno zostaje na godzinę, po sukcesie na 5 minut.
+- `uruchom_codziennie.cmd`: start z Harmonogramu zadań Windows. Zadanie „Porownywarka cen zegarkow” (od 19.12.2026) działa codziennie o 12:00, tylko gdy użytkownik jest zalogowany. Ma ustawione: wybudzanie, nadrabianie pominiętego uruchomienia, limit 6 h, bez drugiej kopii naraz. Python: `C:\Users\kacpe\anaconda3\python.exe`. Po błędzie (np. gdy Excel jest otwarty) okno zostaje na godzinę, po sukcesie na 5 minut. 20.12 o 12:00 zadanie nie zostawiło śladu (historia zadań była wyłączona, przyczyna nieznana). Od 20.12 historia zadań jest włączona (dziennik Microsoft-Windows-TaskScheduler/Operational). Próbne uruchomienie z Harmonogramu 20.12 o 13:05 zakończyło się kodem 0 (skrypt pracował 13:05-13:41).
 
 **Etap 1:** warianty rodzin z Śledzony = „tak”. Linki z Historii i `ceny.db`, a gdy ich brak, szukanie w mapie strony: najpierw po numerze, potem po Inne numery. Adres musi wskazywać ten wariant tak samo jak w etapie 2: numer jako całe słowa adresu, wygrywa najdłuższy pasujący numer z listy, krótki numer tylko z nazwą producenta w adresie lub domenie. Bez tego Sinn 556 I łapał stronę 556 I B, a numer Nomosa 739 adresy innych zegarków.
 
@@ -100,6 +104,15 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 - zegarownia.pl: cena i dostępność z list.
 - zegaris.pl (`LISTY_TYLKO_LINKI`): z list tylko linki (`Ceny.dodaj_strony`), a cena i dostępność ze strony produktu, jak w sklepach z mapą (`sprawdz_strony(..., z_mapy=False)`, uruchamiane po odczycie list).
 - Powód zmiany dla zegaris.pl: lista nie podaje dostępności. 19.12 sześć z siedmiu najtańszych ofert z tych list było na stronie wyprzedanych, a strona Bambino RA-AC0P04Y10B za 864 zł przekierowywała na listę Seiko. Kolejka (`ODSTEP`): niesprawdzone, potem od najstarszej ceny; ponownie po 20 h, niedostępne i błędy po 7 dniach, nieaktualne po 30. W sklepach „na stronie” skrypt raz czyta każdą stronę zegarka marek z listy (w sklepach z wieloma markami filtr po nazwie marki w adresie) i zapamiętuje numer; strony innych zegarków sprawdza ponownie po 30 dniach.
+
+**Sklepy „na stronie” (od 20.12.2026):**
+- `numery_ze_strony` bierze sku/mpn także z `offers`, łącznie z AggregateOffer, bo Shopify podaje numer często tylko tam.
+- Gdy strona nie ma żadnego numeru, `sprawdz_strony` próbuje `klucz_z_adresu`.
+- Gdy na co najmniej 10 przeczytanych stronach nie ma żadnego numeru, sklep dostaje ostrzeżenie „!!”.
+- Powód zmiany: alpinawatches.com. 19.12 skrypt przeczytał 115 stron Alpiny i na żadnej nie znalazł numeru, więc nie było ani jednej ceny. Część adresów ma numer, np. `pilot-automatic-al-525bbg4s26`.
+- Strony Alpiny bez numeru mają ustawione `kiedy=0`, więc zostaną sprawdzone od razu.
+- Struktury strony Alpiny nie dało się zobaczyć: 20.12 o 14:28 sonda dostała 429 już na pierwsze zapytanie i Alpina jest w `odmowy.json` do 22.12. Możliwe, że Shopify/Cloudflare odpowiada automatom inną stroną.
+- Junghans (19/216 z ceną) i Doxa (13/130) są w porządku: strony bez ceny to zegarki spoza listy, a wszystkie warianty z listy mają cenę.
 
 **Inny produkt pod numerem zegarka:** gdy strona ma jeden produkt, a jego sku lub mpn to numer wariantu z doklejonym drugim numerem (co najmniej 5 cyfr), strona jest „nieaktualna” (`inny_produkt` w porownaj_zegarki.py). 19.12.2026 tissotwatches.com/pl-pl/T1374101104100-T852047701.html (pasek za 260 zł) dał PRX 40 Quartz cenę 260 zł i ocenę SUPER. Wpis usunięty z Historii i `ceny.db` 19.12, a link oznaczony w `ceny.db` jako nieaktualny.
 
@@ -215,6 +228,7 @@ Stałe reguły: klasa marki, cena względem mediany podobnych (`MIN_DO_WZORCA` =
 
 ## Następne kroki
 
-1. Po 21.12 sprawdzić, czy wspólna kolejka Shopify wystarcza (czy brew, balticus, timex.eu, doxa i henryarcher znów nie dostają 429).
-2. Uzupełnić warianty 17 modeli bez numerów, jeśli użytkownik zechce (np. ręcznie w arkuszu Warianty).
-3. Gdy użytkownik wybierze 2-3 modele, porównać ich ceny i dostępność.
+1. Po przebiegu 22.12 (blokady wygasają 21.12 ok. 22:00, czyli po przebiegu z 21.12 o 12:00) sprawdzić, czy wspólna kolejka Shopify wystarcza (czy brew, balticus, timex.eu, doxa i henryarcher znów nie dostają 429).
+2. Po przebiegu 22.12 sprawdzić Alpinę w `logi/` i `ceny.db`. Jeśli znowu nie ma numerów albo jest 429, może pomóc dopisanie w Inne numery końcówek adresów (np. `pilot-automatic-1`), tak jak przy Sinnie. Do tego trzeba wiedzieć, który wariant jest na której stronie.
+3. Uzupełnić warianty 17 modeli bez numerów, jeśli użytkownik zechce (np. ręcznie w arkuszu Warianty).
+4. Gdy użytkownik wybierze 2-3 modele, porównać ich ceny i dostępność.

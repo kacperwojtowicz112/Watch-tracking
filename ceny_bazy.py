@@ -33,11 +33,12 @@ from openpyxl.worksheet.views import Selection
 
 import baza_zegarkow as baza
 import opinie
-from porownaj_zegarki import (AKCESORIA, BLAD, BRAK, DOSTEPNY, FOLDER, FORMAT_CENY, FORMAT_DATY, FORMAT_PROCENT, KOL_SKLEPY,
-                              KOL_WARIANTY, KOL_ZEGARKI, NIEAKTUALNY, NIEZNANA, OPINIA, PLIK, POLA_HISTORII, SKLEPY,
-                              WARIANTY, ZEGARKI, LinkNieaktualny, Pobieracz, SklepOdmawia, Szukacz, domena, dopisz_historie,
-                              jako_cena, jako_lista, klucz_rodziny, kolumny, odczytaj_strone, odmowy, scal_po_id, tekst,
-                              uprosc, wczytaj_historie, wczytaj_sklepy, wczytaj_warianty, wpisz_link, znajdz_produkty)
+from porownaj_zegarki import (AKCESORIA, BLAD, BRAK, CZEKAJ_NA_EXCEL, DOSTEPNY, FOLDER, FORMAT_CENY, FORMAT_DATY,
+                              FORMAT_PROCENT, KOL_SKLEPY, KOL_WARIANTY, KOL_ZEGARKI, NIEAKTUALNY, NIEZNANA, OPINIA, PLIK,
+                              POLA_HISTORII, SKLEPY, WARIANTY, ZEGARKI, LinkNieaktualny, Pobieracz, SklepOdmawia, Szukacz,
+                              domena, dopisz_historie, jako_cena, jako_lista, klucz_rodziny, kolumny, odczytaj_strone,
+                              odmowy, poczekaj_na_plik, scal_po_id, tekst, uprosc, wczytaj_historie, wczytaj_skoroszyt,
+                              wczytaj_sklepy, wczytaj_warianty, wpisz_link, znajdz_produkty)
 from postep import POSTEP
 
 PLIK_CEN = FOLDER / "ceny.db"
@@ -53,6 +54,7 @@ ODSTEP = {DOSTEPNY: 20, NIEZNANA: 20, BRAK: 7 * 24, BLAD: 7 * 24, NIEAKTUALNY: 3
 ODSTEP_BEZ_NUMERU = 30 * 24  # strona, na której nie było numeru modelu (sklepy "na stronie")
 CENA_WAZNA_DNI = 14         # starszej ceny nie pokazujemy jako aktualnej
 MAKS_BLEDOW_SIECI = 5       # tyle błędów połączenia z rzędu kończy sprawdzanie sklepu w tym uruchomieniu
+ZAPIS = {"odczytow": 0, "wynik": "nie zapisywano Excela"}    # do podsumowania w logi/przebiegi.txt
 
 KOLUMNY_CEN = ["Najniższa cena w historii", "Najniższa w historii: sklep i data", "Średnia cena w historii",
                "Najniższa teraz jako % średniej"]
@@ -261,10 +263,13 @@ def numery_ze_strony(html):
             continue
     produkty = list(znajdz_produkty(scal_po_id(bloki)))
     if len(produkty) == 1:
-        for pole in ("mpn", "sku", "model"):
-            for wartosc in jako_lista(produkty[0].get(pole)):
-                if isinstance(wartosc, str) and len(uprosc(wartosc)) >= 3:
-                    wynik.append((wartosc, marka))
+        oferty = [o for o in jako_lista(produkty[0].get("offers")) if isinstance(o, dict)]
+        oferty += [o for a in oferty for o in jako_lista(a.get("offers")) if isinstance(o, dict)]   # AggregateOffer
+        for zrodlo, pola in [(produkty[0], ("mpn", "sku", "model"))] + [(o, ("mpn", "sku")) for o in oferty]:
+            for pole in pola:       # sklepy na Shopify podają numer często tylko w ofertach
+                for wartosc in jako_lista(zrodlo.get(pole)):
+                    if isinstance(wartosc, str) and len(uprosc(wartosc)) >= 3 and (wartosc, marka) not in wynik:
+                        wynik.append((wartosc, marka))
     return wynik
 
 
@@ -329,6 +334,7 @@ def sprawdz_strony(ceny, sklep, klucze, slugi, koniec, z_mapy=True):
     do_sprawdzenia = kolejka(ceny, sklep, klucze)
     POSTEP.dodaj(nazwa, len(do_sprawdzenia), opoznienie + 0.7, limit=koniec)
     bledy_sieci, powod = 0, ""
+    przeczytane = bez_numeru = 0       # sklepy "na stronie": strony, na których nie było żadnego numeru
     for link, klucz in do_sprawdzenia:
         if baza.PRZERWIJ.is_set() or time.time() >= koniec:
             powod = "przerwane, reszta następnym razem"
@@ -344,11 +350,19 @@ def sprawdz_strony(ceny, sklep, klucze, slugi, koniec, z_mapy=True):
                 numery = numery_ze_strony(odp.content)
                 znane = [k for k in (klucze.z_numeru(n, m) for n, m in numery) if k]
                 klucz = znane[0] if znane else baza.klucz_modelu(*numery[0]) if numery else ""
+                przeczytane += 1
+                if not numery:
+                    bez_numeru += 1
+                    klucz = klucz_z_adresu(link, klucze)    # strona bez numeru, ale numer jest w adresie
+                    if klucz:
+                        cena, stan, uwagi = odczytaj_strone(
+                            odp.content, klucze.numer_w_adresie(klucze.glowny[klucz], link), odp.url)
                 if klucz not in klucze:         # strona innego zegarka albo bez numeru: cena niepotrzebna
                     ceny.zapisz([{"link": link, "sklep": nazwa, "klucz": klucz, "cena": None, "stan": NIEZNANA,
                                   "kiedy": time.time()}])
                     continue
-                cena, stan, uwagi = odczytaj_strone(odp.content, "", odp.url)
+                if numery:
+                    cena, stan, uwagi = odczytaj_strone(odp.content, "", odp.url)
             else:
                 cena, stan, uwagi = odczytaj_strone(odp.content, klucze.numer_w_adresie(klucze.glowny[klucz], link), odp.url)
         except SklepOdmawia as blad:
@@ -374,6 +388,9 @@ def sprawdz_strony(ceny, sklep, klucze, slugi, koniec, z_mapy=True):
         ceny.zapisz([{"link": link, "sklep": nazwa, "klucz": klucz, "cena": cena, "stan": stan, "kiedy": time.time(),
                       "uwagi": uwagi}])
     POSTEP.zakoncz(nazwa, powod)
+    if przeczytane >= 10 and bez_numeru == przeczytane:
+        return (f"na żadnej z {przeczytane} stron nie znalazłem numeru modelu - "
+                "możliwe, że sklep zmienił stronę albo pokazuje automatom inną stronę")
     return ""
 
 
@@ -432,7 +449,7 @@ def sprawdz_wszystko(ceny, sklepy, minuty=None):
                     if s["domena"] in z_list and s["domena"] in LISTY_TYLKO_LINKI:
                         strony[s["domena"]] = watki.submit(sprawdz_strony, ceny, s, klucze, slugi, koniec, False)
                 if not all(w.done() for w in strony.values()):
-                    zapisz_do_excela(ceny)
+                    zapisz_do_excela(ceny, czekaj=0)        # przy otwartym pliku nie wstrzymujemy sprawdzania
                 POSTEP.zakoncz("odczyt list i Excel")
             czekaj(strony.values())
         except KeyboardInterrupt:
@@ -453,9 +470,19 @@ def czekaj(zadania):
 
 # --- Excel -----------------------------------------------------------------
 
-def zapisz_do_excela(ceny, skoroszyt=None):
-    """Przepisuje odczyty z ceny.db do arkusza Historia i przelicza arkusze Warianty, Zegarki i Sklepy."""
-    skoroszyt = skoroszyt or load_workbook(PLIK)
+def zapisz_do_excela(ceny, skoroszyt=None, czekaj=CZEKAJ_NA_EXCEL):
+    """Przepisuje odczyty z ceny.db do arkusza Historia i przelicza arkusze Warianty, Zegarki i Sklepy.
+    Gdy plik jest otwarty w Excelu, czeka na jego zamknięcie najwyżej `czekaj` minut (0: nie czeka)."""
+    if not poczekaj_na_plik(czekaj):
+        if czekaj > 0:
+            print(f"!! {PLIK.name} jest otwarty w Excelu. Ceny są zapamiętane - zamknij plik i uruchom: "
+                  "python porownaj_zegarki.py --zapisz", flush=True)
+            ZAPIS["wynik"] = "Excel otwarty, nie zapisano"
+        else:
+            print(f"  {PLIK.name} jest otwarty w Excelu - wyniki zapiszę na końcu.", flush=True)
+        return False
+    if skoroszyt is None or getattr(skoroszyt, "wczytany", None) != PLIK.stat().st_mtime:
+        skoroszyt = wczytaj_skoroszyt()     # plik zmieniony od wczytania (np. w Excelu): nie nadpisujemy zmian
     ostatni_nr, ile, ile_odczytow, ile_wierszy = uzupelnij_arkusze(skoroszyt, ceny)
     uporzadkuj_widoki(skoroszyt)
     try:
@@ -463,8 +490,12 @@ def zapisz_do_excela(ceny, skoroszyt=None):
     except PermissionError:
         print(f"!! {PLIK.name} jest otwarty w Excelu. Ceny są zapamiętane - zamknij plik i uruchom: "
               "python porownaj_zegarki.py --zapisz", flush=True)
+        ZAPIS["wynik"] = "Excel otwarty, nie zapisano"
         return False
+    skoroszyt.wczytany = PLIK.stat().st_mtime
     ceny.usun_przepisane(ostatni_nr)        # dopiero gdy są już w zapisanym pliku
+    ZAPIS["odczytow"] += ile_odczytow
+    ZAPIS["wynik"] = f"zapisano, {ile} modeli do kupienia"
     print(f"Zapisano {PLIK.name}: {ile_odczytow} nowych odczytów w arkuszu Historia (nowych wierszy: {ile_wierszy}), "
           f"{ile} zegarków z listy da się teraz kupić.", flush=True)
     return True

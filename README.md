@@ -19,7 +19,7 @@ Wyniki trafiają do jednego pliku Excela. Jest w nim lista modeli z najniższą 
 - biblioteki: `requests`, `beautifulsoup4`, `openpyxl`, `lxml`
 
 ```
-pip install requests beautifulsoup4 openpyxl lxml
+pip install -r requirements.txt
 ```
 
 ## Użycie
@@ -33,11 +33,18 @@ python porownaj_zegarki.py --zapisz        # przepisuje zapamiętane ceny do Exc
 
 Pełny przebieg trwa ok. 30-40 minut. `Ctrl+C` przerywa go i zapisuje to, co już zebrano.
 
-**Przed uruchomieniem zamknij `historia_cen.xlsx`.** Gdy plik jest otwarty w Excelu, skrypt nie może go zapisać. Ceny nie przepadają, bo są już w `ceny.db`, a do Excela trafią przy następnym uruchomieniu.
+**Otwarty Excel nie przeszkadza.** Gdy `historia_cen.xlsx` jest otwarty, skrypt sprawdza ceny normalnie, a przed zapisem czeka do godziny, aż zamkniesz plik. Jeśli się nie doczeka, ceny i tak są w `ceny.db`: wystarczy zamknąć plik i uruchomić `python porownaj_zegarki.py --zapisz`.
+
+### Log przebiegów
+
+Każde uruchomienie zostawia ślad w folderze `logi/`:
+
+- `przebiegi.txt` to jedna linia na uruchomienie: start i koniec, polecenie, wynik (OK, przerwany, błąd), czy Excel został zapisany i liczba ostrzeżeń;
+- `RRRR-MM-DD_GGMMSS.txt` to pełny tekst z okna danego uruchomienia, razem z ewentualnym błędem. Zostaje 30 ostatnich.
 
 ### Automatyczne uruchamianie (Windows)
 
-`uruchom_codziennie.cmd` służy do startu z Harmonogramu zadań Windows. Uruchamia skrypt w swoim folderze, a po błędzie zostawia okno otwarte, żeby było widać, co się stało. Ścieżkę do Pythona w pierwszej linii trzeba dopasować do swojego komputera.
+`uruchom_codziennie.cmd` służy do startu z Harmonogramu zadań Windows. Uruchamia skrypt w swoim folderze, dopisuje start i kod wyjścia do `logi/przebiegi.txt`, a po błędzie zostawia okno otwarte, żeby było widać, co się stało. Ścieżkę do Pythona trzeba dopasować do swojego komputera.
 
 ## Plik wyników: `historia_cen.xlsx`
 
@@ -80,8 +87,9 @@ Projekt jest do użytku prywatnego i stara się nie obciążać sklepów:
 | `uruchom_codziennie.cmd` | Start z Harmonogramu zadań Windows |
 | `ceny.db` | Zapamiętane linki i odczyty cen |
 | `historia_cen.xlsx` | Wyniki |
+| `requirements.txt` | Potrzebne biblioteki |
 
-Foldery `mapy_sklepow/` i `strony_sklepow/` oraz pliki `kursy.json` i `odmowy.json` to pamięć podręczna. Skrypt tworzy je sam i nie ma ich w repozytorium.
+Foldery `mapy_sklepow/` i `strony_sklepow/` oraz pliki `kursy.json` i `odmowy.json` to pamięć podręczna, a `logi/` to zapis uruchomień. Skrypt tworzy je sam i nie ma ich w repozytorium.
 
 ## Ograniczenia
 

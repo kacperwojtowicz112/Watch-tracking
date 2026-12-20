@@ -2,7 +2,7 @@
 """
 Porównywarka cen zegarków - do użytku prywatnego.
 
-Instalacja (raz):   pip install requests beautifulsoup4 openpyxl lxml
+Instalacja (raz):   pip install -r requirements.txt
 Wszystko:           python porownaj_zegarki.py                (śledzone zegarki, potem wszystkie warianty)
 Krócej:             python porownaj_zegarki.py --minuty 60    (strony produktów najwyżej 60 minut)
 Tylko wybrane:      python porownaj_zegarki.py SUR309P1       (numer, nazwa wariantu albo rodziny, producent)
@@ -29,8 +29,12 @@ Strony produktów skrypt znajduje w mapie strony sklepu (sitemap), a gdy w kolum
 w wyszukiwarce sklepu. Znalezione linki pamięta (arkusz Historia i ceny.db), więc szuka ich tylko raz. Gdy sklep
 nie pozwala szukać (np. zegarownia.pl), link można dopisać ręcznie: nowy wiersz w Historii z Model i Link.
 Ceny w innej walucie niż złoty są przeliczane po średnim kursie NBP (spoza UE: z doliczonym VAT 23%).
-Odczyty są od razu w ceny.db, a do Excela trafiają na koniec. Gdy plik jest wtedy otwarty, niczego nie
-tracisz: zamknij go i uruchom porownaj_zegarki.py --zapisz.
+Odczyty są od razu w ceny.db, a do Excela trafiają na koniec. Gdy plik jest wtedy otwarty, skrypt czeka
+na jego zamknięcie (CZEKAJ_NA_EXCEL minut). Gdy się nie doczeka, niczego nie tracisz: zamknij plik
+i uruchom porownaj_zegarki.py --zapisz.
+
+Każde uruchomienie zostawia ślad w folderze logi: jedna linia w przebiegi.txt (start, koniec, wynik)
+i pełny tekst z okna w osobnym pliku (zostaje ZOSTAW_LOGOW ostatnich).
 """
 
 import argparse
@@ -43,6 +47,7 @@ import re
 import sys
 import threading
 import time
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -66,6 +71,10 @@ PRZERWA = 3              # sekundy między wejściami na ten sam sklep - nie zmn
 ODMOWA_DNI = 2           # tak długo nie pytamy sklepu, który zablokował skrypt
 MAKS_WIERSZY = 1_000_000 # arkusz Excela mieści 1 048 576 wierszy; potem zaczynamy nowy: Historia 2, Historia 3...
 MAKS_WYBRANYCH = 100     # najwięcej wariantów sprawdzanych naraz z nazwy
+CZEKAJ_NA_EXCEL = 60     # minuty: tyle skrypt czeka na zamknięcie pliku w Excelu, zanim zrezygnuje z zapisu
+CO_ILE_SPRAWDZAC_PLIK = 15   # sekundy między sprawdzeniami, czy plik jest już zamknięty
+KATALOG_LOGOW = FOLDER / "logi"   # zapis każdego uruchomienia (przebiegi.txt i pełny tekst z okna)
+ZOSTAW_LOGOW = 30        # tyle ostatnich pełnych zapisów zostaje w folderze logi
 MAPA_WAZNA_DNI = 30      # tak długo używamy zapamiętanej mapy strony, zanim pobierzemy nową
 MAKS_MAP = 80            # najwięcej plików mapy z jednego sklepu
 MAKS_LINKOW = 3          # najwięcej stron jednego modelu w jednym sklepie (np. warianty 10B i 30B)
@@ -930,6 +939,36 @@ def mozna_zapisac(sciezka):
         return False
 
 
+def poczekaj_na_plik(minuty):
+    """True, gdy plik Excela da się zapisać. Gdy jest otwarty w Excelu, czeka najwyżej tyle minut na zamknięcie."""
+    if mozna_zapisac(PLIK):
+        return True
+    if minuty <= 0:
+        return False
+    koniec = time.time() + minuty * 60
+    print(f"!! {PLIK.name} jest otwarty w Excelu. Zamknij go, a zapiszę wyniki - czekam najwyżej do "
+          f"{time.strftime('%H:%M', time.localtime(koniec))}.", flush=True)
+    while time.time() < koniec:
+        time.sleep(CO_ILE_SPRAWDZAC_PLIK)
+        if mozna_zapisac(PLIK):
+            time.sleep(3)           # Excel kończy zamykanie pliku
+            print("Plik zamknięty, zapisuję.", flush=True)
+            return True
+    return False
+
+
+def wczytaj_skoroszyt():
+    """Plik Excela razem z chwilą jego ostatniej zmiany: przed zapisem widać, czy ktoś go w tym czasie nie zmienił."""
+    try:
+        skoroszyt = load_workbook(PLIK)
+    except PermissionError:         # Excel zwykle pozwala czytać otwarty plik, ale nie zawsze
+        if not poczekaj_na_plik(CZEKAJ_NA_EXCEL):
+            sys.exit(f"Zamknij plik {PLIK.name} w Excelu i uruchom ponownie.")
+        skoroszyt = load_workbook(PLIK)
+    skoroszyt.wczytany = PLIK.stat().st_mtime
+    return skoroszyt
+
+
 # --- start -----------------------------------------------------------------
 
 def czytaj_polecenie():
@@ -940,9 +979,9 @@ def czytaj_polecenie():
     return parser.parse_args()
 
 
-def sprawdz_wybrane(skoroszyt, wybrane, sklepy, ceny):
-    """Sprawdza warianty na stronach produktów, we wszystkich sklepach naraz, i zapisuje wyniki w Excelu.
-    Zwraca False po przerwaniu Ctrl+C."""
+def sprawdz_wybrane(skoroszyt, wybrane, sklepy, ceny, czekaj):
+    """Sprawdza warianty na stronach produktów, we wszystkich sklepach naraz, i zapisuje wyniki w Excelu
+    (gdy plik jest otwarty: czeka najwyżej `czekaj` minut). Zwraca False po przerwaniu Ctrl+C."""
     from ceny_bazy import Klucze, zapisz_do_excela
 
     klucze = Klucze(wczytaj_warianty(skoroszyt))      # wszystkie warianty: adres należy do tego z najdłuższym numerem
@@ -983,7 +1022,7 @@ def sprawdz_wybrane(skoroszyt, wybrane, sklepy, ceny):
         if sklep["status"]:
             ark_s.cell(sklep["wiersz"], ks["Jak skrypt szuka"], sklep["status"])
     print("\nZapisuję wyniki w Excelu, to chwilę potrwa.", flush=True)
-    zapisz_do_excela(ceny, skoroszyt)
+    zapisz_do_excela(ceny, skoroszyt, czekaj)
     return dokonczone
 
 
@@ -1003,15 +1042,14 @@ def wybierz(skoroszyt, szukane):
 def main():
     from ceny_bazy import Ceny, sprawdz_wszystko, zapisz_do_excela      # ceny_bazy korzysta z tego pliku
 
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="replace")   # polskie znaki w starszych konsolach Windows
     polecenie = czytaj_polecenie()
 
     if not PLIK.exists():
         sys.exit(f"Nie ma pliku {PLIK.name}. Przywróć go z kopii.")
     if not mozna_zapisac(PLIK):
-        sys.exit(f"Zamknij plik {PLIK.name} w Excelu i uruchom ponownie.")
-    skoroszyt = load_workbook(PLIK)
+        print(f"Uwaga: {PLIK.name} jest otwarty w Excelu. Sprawdzam mimo to, a przed zapisem poczekam, "
+              "aż go zamkniesz.", flush=True)
+    skoroszyt = wczytaj_skoroszyt()
     brakuje = [n for n in (ZEGARKI, WARIANTY, SKLEPY, HISTORIA) if n not in skoroszyt.sheetnames]
     if brakuje:
         sys.exit(f"W pliku {PLIK.name} brakuje arkusza: {', '.join(brakuje)}.")
@@ -1034,7 +1072,8 @@ def main():
         print(f"Sprawdzam {len(wybrane)} wariantów {'wybranych' if szukane else 'śledzonych zegarków'} "
               f"w {len(sklepy)} sklepach naraz.")
         with POSTEP.etap("RAZEM" if szukane else "Etap 1 z 2"):
-            dokonczone = sprawdz_wybrane(skoroszyt, wybrane, sklepy, ceny)
+            # w pełnym przebiegu nie czekamy na Excela po etapie 1: zapis na końcu obejmie też te wyniki
+            dokonczone = sprawdz_wybrane(skoroszyt, wybrane, sklepy, ceny, CZEKAJ_NA_EXCEL if szukane else 0)
         if not dokonczone:
             sys.exit(1)
     if szukane:
@@ -1043,6 +1082,78 @@ def main():
     sprawdz_wszystko(ceny, sklepy, polecenie.minuty)
 
 
+class Dziennik:
+    """Tekst z okna trafia też do pliku w folderze logi. Paski postępu (postep.py) rysują tylko w `konsola`."""
+
+    def __init__(self, konsola, plik):
+        self.konsola, self.plik, self.ostrzezen = konsola, plik, 0
+
+    def write(self, tekst):
+        self.konsola.write(tekst)
+        if not self.plik.closed:
+            self.plik.write(tekst)
+        self.ostrzezen += tekst.count("!!")
+        return len(tekst)
+
+    def flush(self):
+        self.konsola.flush()
+        if not self.plik.closed:
+            self.plik.flush()
+
+    def isatty(self):
+        return self.konsola.isatty()
+
+    def __getattr__(self, nazwa):       # encoding, errors i reszta jak w oknie
+        return getattr(self.konsola, nazwa)
+
+
+def uruchom():
+    """main() z zapisem w folderze logi: pełny tekst z okna i jedna linia podsumowania w przebiegi.txt."""
+    from ceny_bazy import ZAPIS
+
+    start = datetime.now()
+    KATALOG_LOGOW.mkdir(exist_ok=True)
+    sciezka = KATALOG_LOGOW / f"{start:%Y-%m-%d_%H%M%S}.txt"
+    polecenie = " ".join(sys.argv[1:]) or "pełny przebieg"
+    for strumien in (sys.stdout, sys.stderr):
+        if hasattr(strumien, "reconfigure"):
+            strumien.reconfigure(errors="replace")     # polskie znaki w starszych konsolach Windows
+    okno, bledy = sys.stdout, sys.stderr
+    wynik = "OK"
+    with open(sciezka, "w", encoding="utf-8", errors="replace") as plik:
+        dziennik_okna, dziennik_bledow = Dziennik(okno, plik), Dziennik(bledy, plik)
+        sys.stdout, sys.stderr = dziennik_okna, dziennik_bledow
+        print(f"Start {start:%Y-%m-%d %H:%M:%S}: {polecenie}", flush=True)
+        try:
+            main()
+        except SystemExit as koniec:
+            if koniec.code == 1:
+                wynik = "przerwany (Ctrl+C)"
+            elif koniec.code not in (None, 0):
+                wynik = f"zakończony: {koniec.code}"
+                if isinstance(koniec.code, str):
+                    plik.write(koniec.code + "\n")      # Python wypisze to w oknie dopiero po wyjściu
+            raise
+        except KeyboardInterrupt:
+            wynik = "przerwany (Ctrl+C)"
+            raise
+        except Exception as blad:
+            wynik = f"BŁĄD {type(blad).__name__}: {blad}"
+            traceback.print_exc()
+            raise SystemExit(2)
+        finally:
+            ostrzezen = dziennik_okna.ostrzezen + dziennik_bledow.ostrzezen
+            sys.stdout, sys.stderr = okno, bledy
+            minelo = round((datetime.now() - start).total_seconds() / 60)
+            linia = (f"{start:%Y-%m-%d %H:%M} - {datetime.now():%H:%M} ({minelo} min) | {polecenie} | {wynik} | "
+                     f"Excel: {ZAPIS['wynik']}, {ZAPIS['odczytow']} nowych odczytów | ostrzeżeń (!!): {ostrzezen} | "
+                     f"{sciezka.name}\n")
+            with open(KATALOG_LOGOW / "przebiegi.txt", "a", encoding="utf-8") as podsumowanie:
+                podsumowanie.write(linia)
+            for stary in sorted(KATALOG_LOGOW.glob("20*.txt"))[:-ZOSTAW_LOGOW]:
+                stary.unlink(missing_ok=True)
+
+
 if __name__ == "__main__":
     import porownaj_zegarki     # ten sam moduł, którego używają ceny_bazy.py i baza_zegarkow.py
-    porownaj_zegarki.main()
+    porownaj_zegarki.uruchom()

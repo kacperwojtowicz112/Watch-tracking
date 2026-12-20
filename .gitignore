@@ -5,5 +5,8 @@ strony_sklepow/
 kursy.json
 odmowy.json
 
+# Zapis każdego uruchomienia
+logi/
+
 # Plik blokady otwartego Excela
 ~$*.xlsx

@@ -6,7 +6,8 @@ Paski postępu na dole okna, po jednym na sklep, i łączny czas do końca.
         POSTEP.krok("zegarek.net")
 
 Zwykłe print() działa w tym czasie normalnie: tekst pojawia się nad paskami. Gdy wynik idzie do pliku
-zamiast do okna, zamiast pasków co 5 minut pojawia się jedna linia podsumowania.
+zamiast do okna, zamiast pasków co 5 minut pojawia się jedna linia podsumowania. Gdy sys.stdout ma pole
+`konsola` (Dziennik w porownaj_zegarki.py), paski są rysowane tylko tam, a do logu trafia ich stan na koniec etapu.
 """
 
 import os
@@ -73,6 +74,7 @@ class Postep:
     def etap(self, tytul):
         self.zadania, self.tytul, self.start = {}, tytul, time.time()
         self.okno, sys.stdout = sys.stdout, self
+        self.ekran = getattr(self.okno, "konsola", self.okno)     # paski tylko na ekranie, nie w pliku z logiem
         self.terminal = self.okno.isatty()
         if self.terminal and os.name == "nt":
             os.system("")           # włącza obsługę kursora w starszym oknie PowerShella
@@ -133,7 +135,7 @@ class Postep:
 
     def _zmaz(self):
         if self.narysowane:
-            self.okno.write(f"\x1b[{self.narysowane}A\x1b[J")
+            self.ekran.write(f"\x1b[{self.narysowane}A\x1b[J")
             self.narysowane = 0
 
     def _rysuj(self):
@@ -143,8 +145,8 @@ class Postep:
         linie = [""] + self._linie()
         linie = [l[:szerokosc - 1] for l in linie[-max(1, wysokosc - 2):]]      # zawinięta linia popsułaby rysunek
         self._zmaz()
-        self.okno.write("\n".join(linie) + "\n")
-        self.okno.flush()
+        self.ekran.write("\n".join(linie) + "\n")
+        self.ekran.flush()
         self.narysowane = len(linie)
 
     def _odswiezaj(self, koniec):
