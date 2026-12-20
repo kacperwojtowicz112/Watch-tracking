@@ -1,0 +1,5 @@
+# Aplikacja aplikacja/app.py. Streamlit Community Cloud bierze biblioteki z tego pliku (leży obok app.py).
+# Wersje sprawdzone 20.12.2026.
+streamlit==1.68.0
+pandas==3.1.2
+openpyxl==3.1.5

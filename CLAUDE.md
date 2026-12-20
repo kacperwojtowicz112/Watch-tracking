@@ -98,9 +98,11 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 - `uruchom_codziennie.cmd`: start z Harmonogramu zadań Windows. Zadanie „Porownywarka cen zegarkow” (od 19.12.2026) działa codziennie o 12:00, tylko gdy użytkownik jest zalogowany. Ma ustawione: wybudzanie, nadrabianie pominiętego uruchomienia, limit 6 h, bez drugiej kopii naraz. Python: `C:\Users\kacpe\anaconda3\python.exe`. Po błędzie (np. gdy Excel jest otwarty) okno zostaje na godzinę, po sukcesie na 5 minut. 20.12 o 12:00 zadanie nie zostawiło śladu (historia zadań była wyłączona, przyczyna nieznana). Od 20.12 historia zadań jest włączona (dziennik Microsoft-Windows-TaskScheduler/Operational). Próbne uruchomienie z Harmonogramu 20.12 o 13:05 zakończyło się kodem 0 (skrypt pracował 13:05-13:41).
 
 **Aplikacja Streamlit (od 20.12.2026):**
-- `app.py` tylko czyta historia_cen.xlsx przez openpyxl (`st.cache_data`, kluczem jest chwila zmiany pliku).
+- `aplikacja/app.py` tylko czyta historia_cen.xlsx z folderu głównego przez openpyxl (`st.cache_data`, kluczem jest chwila zmiany pliku).
+- Aplikacja leży w osobnym folderze z własnym `aplikacja/requirements.txt` (wersje przypięte: streamlit 1.68.0, pandas 3.1.2, openpyxl 3.1.5), bo Streamlit Community Cloud szuka listy bibliotek najpierw obok pliku aplikacji. Główny `requirements.txt` jest dla skryptu.
+- Publikacja online robi użytkownik: share.streamlit.io, repo Watch-tracking, gałąź main, plik `aplikacja/app.py`. Repozytorium jest publiczne (`git ls-remote` działa bez logowania), więc aplikacja też będzie publiczna. Dane online zmieniają się po pushu historia_cen.xlsx.
 - Zakładki: Zegarki, Szczegóły modelu (warianty, wykres historii z Historia: okres Od-Do jako dwa punkty), Wszystkie warianty, Sklepy.
-- Uruchamia ją `aplikacja.cmd`: tworzy `.venv` z `requirements-app.txt` i startuje `streamlit run app.py`.
+- Na komputerze uruchamia ją `aplikacja.cmd`: tworzy `.venv` z `aplikacja/requirements.txt` i startuje `streamlit run aplikacja/app.py`.
 - Osobne środowisko jest potrzebne, bo w Anacondzie pyarrow, numexpr i bottleneck są zbudowane pod NumPy 1.x, a zainstalowany jest NumPy 2.4. Przez to `st.dataframe` się wysypuje.
 - W `.venv` 20.12: streamlit 1.68, pandas 3.1, pyarrow 26.
 - W pandas 3 `astype(str)` zostawia NaN, więc tekst do wyszukiwania składa `tekst_wierszy`. Numery są zamieniane na tekst, bo Arrow nie przyjmuje kolumn z liczbami i tekstami naraz. Zamiast `use_container_width` jest `width="stretch"`.

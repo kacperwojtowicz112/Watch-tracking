@@ -1,21 +1,23 @@
 """
 Przeglądarka zegarków: filtry i historia cen na danych z historia_cen.xlsx.
 
-Uruchom:  streamlit run app.py      (albo dwuklik w aplikacja.cmd)
+Na komputerze:  dwuklik w aplikacja.cmd (w folderze głównym projektu)
+                albo: streamlit run aplikacja/app.py
+Online:         Streamlit Community Cloud z repozytorium na GitHubie, plik aplikacji aplikacja/app.py.
+                Biblioteki bierze z aplikacja/requirements.txt (obok tego pliku).
 
-Aplikacja tylko czyta plik Excela, niczego w nim nie zmienia. Nowe dane po przebiegu
-porownaj_zegarki.py pojawiają się same (pamięć podręczna zależy od chwili zmiany pliku).
+Aplikacja tylko czyta historia_cen.xlsx z folderu głównego, niczego w nim nie zmienia. Na komputerze nowe
+dane po przebiegu porownaj_zegarki.py pojawiają się same, a online - po wysłaniu pliku na GitHuba.
 """
 
 import re
-from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 from openpyxl import load_workbook
 
-FOLDER = Path(__file__).resolve().parent
+FOLDER = Path(__file__).resolve().parent.parent     # folder główny projektu (aplikacja/ leży w nim)
 PLIK = FOLDER / "historia_cen.xlsx"
 LINK = re.compile(r'HYPERLINK\("([^"]+)"', re.I)
 OPINIE = ["SUPER", "TAK", "RACZEJ TAK", "RACZEJ NIE", "NIE", "BRAK OFERTY"]
@@ -147,7 +149,7 @@ def w_zakresie(seria, przedzial, puste_tez=False):
 
 
 if not PLIK.exists():
-    st.error(f"Nie ma pliku {PLIK.name} obok app.py.")
+    st.error(f"Nie ma pliku {PLIK.name} w folderze głównym projektu.")
     st.stop()
 
 zegarki, warianty, sklepy, historia = wczytaj(PLIK.stat().st_mtime)
@@ -207,10 +209,10 @@ wynik = zegarki[maska]
 # --- nagłówek ------------------------------------------------------------------
 
 st.title("⌚ Zegarki: ceny i filtry")
-zmiana = datetime.fromtimestamp(PLIK.stat().st_mtime)
 ostatnie = pd.to_datetime(zegarki["Ostatnie sprawdzenie"], errors="coerce").max()
-st.caption(f"Dane z pliku {PLIK.name}, zapisanego {zmiana:%d.%m.%Y %H:%M}"
-           + (f"; ostatnie sprawdzenie ceny: {ostatnie:%d.%m.%Y %H:%M}" if pd.notna(ostatnie) else ""))
+st.caption("Ceny w polskich sklepach i u producentów, sprawdzane automatycznie"
+           + (f"; ostatnie sprawdzenie: {ostatnie:%d.%m.%Y %H:%M}" if pd.notna(ostatnie) else "")
+           + ". Przed zakupem sprawdź cenę na stronie sklepu.")
 
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Modeli po filtrach", f"{len(wynik)} z {len(zegarki)}")

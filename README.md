@@ -48,14 +48,23 @@ Każde uruchomienie zostawia ślad w folderze `logi/`:
 
 ## Aplikacja z filtrami (Streamlit)
 
-`app.py` to przeglądarka danych z `historia_cen.xlsx` w przeglądarce internetowej. Plik Excela jest tylko czytany. Nowe dane po przebiegu skryptu pojawiają się same.
+`aplikacja/app.py` to przeglądarka danych z `historia_cen.xlsx` w przeglądarce internetowej. Plik Excela jest tylko czytany.
 
-Na Windows wystarczy dwukliknąć `aplikacja.cmd`. Za pierwszym razem tworzy on środowisko `.venv` z bibliotekami z `requirements-app.txt` (2-3 minuty), potem otwiera aplikację. Ręcznie:
+**Na komputerze:** na Windows wystarczy dwukliknąć `aplikacja.cmd`. Za pierwszym razem tworzy on środowisko `.venv` z bibliotekami z `aplikacja/requirements.txt` (2-3 minuty), potem otwiera aplikację. Nowe dane po przebiegu skryptu pojawiają się same. Ręcznie:
 
 ```
-pip install -r requirements-app.txt
-streamlit run app.py
+pip install -r aplikacja/requirements.txt
+streamlit run aplikacja/app.py
 ```
+
+**Online (Streamlit Community Cloud, za darmo):**
+
+1. Wejdź na [share.streamlit.io](https://share.streamlit.io) i zaloguj się kontem GitHub.
+2. Kliknij **Create app**, a potem **Deploy a public app from GitHub**.
+3. Ustaw repozytorium `Watch-tracking`, gałąź `main` i plik `aplikacja/app.py`. Możesz też wybrać własny adres, np. `watch-tracking.streamlit.app`.
+4. Kliknij **Deploy**. Biblioteki zainstalują się same z `aplikacja/requirements.txt`.
+
+Aplikacja online pokazuje `historia_cen.xlsx` z GitHuba, więc nowe ceny widać w niej po każdym wysłaniu pliku na GitHuba (push). Odświeża się sama w ciągu kilku minut.
 
 Co można zrobić:
 
@@ -106,7 +115,7 @@ Projekt jest do użytku prywatnego i stara się nie obciążać sklepów:
 | `ceny.db` | Zapamiętane linki i odczyty cen |
 | `historia_cen.xlsx` | Wyniki |
 | `requirements.txt` | Potrzebne biblioteki |
-| `app.py`, `aplikacja.cmd`, `requirements-app.txt` | Aplikacja z filtrami (Streamlit) |
+| `aplikacja/` (`app.py`, `requirements.txt`), `aplikacja.cmd` | Aplikacja z filtrami (Streamlit) |
 
 Foldery `mapy_sklepow/` i `strony_sklepow/` oraz pliki `kursy.json` i `odmowy.json` to pamięć podręczna, a `logi/` to zapis uruchomień. Skrypt tworzy je sam i nie ma ich w repozytorium.
 
