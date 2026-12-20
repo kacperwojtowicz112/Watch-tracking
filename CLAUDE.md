@@ -97,6 +97,16 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 - `postep.py`: paski postępu.
 - `uruchom_codziennie.cmd`: start z Harmonogramu zadań Windows. Zadanie „Porownywarka cen zegarkow” (od 19.12.2026) działa codziennie o 12:00, tylko gdy użytkownik jest zalogowany. Ma ustawione: wybudzanie, nadrabianie pominiętego uruchomienia, limit 6 h, bez drugiej kopii naraz. Python: `C:\Users\kacpe\anaconda3\python.exe`. Po błędzie (np. gdy Excel jest otwarty) okno zostaje na godzinę, po sukcesie na 5 minut. 20.12 o 12:00 zadanie nie zostawiło śladu (historia zadań była wyłączona, przyczyna nieznana). Od 20.12 historia zadań jest włączona (dziennik Microsoft-Windows-TaskScheduler/Operational). Próbne uruchomienie z Harmonogramu 20.12 o 13:05 zakończyło się kodem 0 (skrypt pracował 13:05-13:41).
 
+**Automatyczny push (od 20.12.2026):**
+- Po przebiegu z kodem 0 `uruchom_codziennie.cmd` (`:wyslij`) robi `git commit -- historia_cen.xlsx` z opisem „Ceny z <data>”. Commituje tylko ten plik, nawet gdy inne zmiany są przygotowane do commita.
+- Potem `git push origin main`. Gdy push zostanie odrzucony: `pull --rebase --autostash` i drugi push. Gdy znowu się nie uda: `rebase --abort`, commit zostaje lokalnie, a w logu pojawia się wpis.
+- Bez zmian w pliku nic nie wysyła. `GIT_TERMINAL_PROMPT=0` i `GCM_INTERACTIVE=never` sprawiają, że wygasłe logowanie kończy się błędem, zamiast czekać na okno.
+- Wynik każdej wysyłki trafia do `logi/przebiegi.txt` (linie „GitHub: …”).
+- `ceny.db` nie jest wysyłany automatycznie (3 MB dziennie). Użytkownik wysyła go ręcznie.
+- Logowanie: credential.helper = manager (Git Credential Manager 2.4.1), skonfigurowane 20.12.
+- Przetestowane na lokalnym klonie bare (scratchpad `test_push`): zmiana, bez zmian, nowszy commit na zdalnym, przebieg z błędem, niedostępny zdalny.
+- Przy okazji naprawiony błąd: `echo … kod %KOD%>> plik` przy KOD=0 dawało `0>>` (przekierowanie strumienia 0), więc linia „koniec” nie trafiała do logu. Przekierowania stoją teraz na początku linii (`>> plik echo …`).
+
 **Aplikacja Streamlit (od 20.12.2026):**
 - `aplikacja/app.py` tylko czyta historia_cen.xlsx z folderu głównego przez openpyxl (`st.cache_data`, kluczem jest chwila zmiany pliku).
 - Aplikacja leży w osobnym folderze z własnym `aplikacja/requirements.txt` (wersje przypięte: streamlit 1.68.0, pandas 3.1.2, openpyxl 3.1.5), bo Streamlit Community Cloud szuka listy bibliotek najpierw obok pliku aplikacji. Główny `requirements.txt` jest dla skryptu.

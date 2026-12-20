@@ -44,7 +44,7 @@ Każde uruchomienie zostawia ślad w folderze `logi/`:
 
 ### Automatyczne uruchamianie (Windows)
 
-`uruchom_codziennie.cmd` służy do startu z Harmonogramu zadań Windows. Uruchamia skrypt w swoim folderze, dopisuje start i kod wyjścia do `logi/przebiegi.txt`, a po błędzie zostawia okno otwarte, żeby było widać, co się stało. Ścieżkę do Pythona trzeba dopasować do swojego komputera.
+`uruchom_codziennie.cmd` służy do startu z Harmonogramu zadań Windows. Uruchamia skrypt w swoim folderze i dopisuje start oraz kod wyjścia do `logi/przebiegi.txt`. Po udanym przebiegu wysyła `historia_cen.xlsx` na GitHuba, a wynik wysyłki też trafia do logu. Po błędzie zostawia okno otwarte, żeby było widać, co się stało. Ścieżkę do Pythona trzeba dopasować do swojego komputera.
 
 ## Aplikacja z filtrami (Streamlit)
 
@@ -64,7 +64,7 @@ streamlit run aplikacja/app.py
 3. Ustaw repozytorium `Watch-tracking`, gałąź `main` i plik `aplikacja/app.py`. Możesz też wybrać własny adres, np. `watch-tracking.streamlit.app`.
 4. Kliknij **Deploy**. Biblioteki zainstalują się same z `aplikacja/requirements.txt`.
 
-Aplikacja online pokazuje `historia_cen.xlsx` z GitHuba, więc nowe ceny widać w niej po każdym wysłaniu pliku na GitHuba (push). Odświeża się sama w ciągu kilku minut.
+Aplikacja online pokazuje `historia_cen.xlsx` z GitHuba, więc nowe ceny widać w niej po każdym wysłaniu pliku na GitHuba (push). Odświeża się sama w ciągu kilku minut. Po udanym przebiegu z Harmonogramu `uruchom_codziennie.cmd` sam robi commit i push samego `historia_cen.xlsx`. Do tego Git musi mieć zapisane logowanie do GitHuba (`git config --global credential.helper manager` i jeden ręczny `git push`).
 
 Co można zrobić:
 

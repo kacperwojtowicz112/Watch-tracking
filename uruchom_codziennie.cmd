@@ -1,14 +1,16 @@
 @echo off
 rem Uruchamiane codziennie o 12:00 przez Harmonogram zadan Windows (zadanie "Porownywarka cen zegarkow").
 rem Okno mozna zamknac albo przerwac Ctrl+C - skrypt zapisuje to, co juz sprawdzil.
-rem Slad kazdego uruchomienia: logi\przebiegi.txt (te dwie linie dopisuje ten plik, reszte skrypt).
+rem Slad kazdego uruchomienia: logi\przebiegi.txt (linie "Harmonogram" dopisuje ten plik, reszte skrypt).
+rem Po udanym przebiegu historia_cen.xlsx idzie na GitHuba (commit + push), a aplikacja online sama sie odswieza.
 cd /d "%~dp0"
 title Porownywarka cen zegarkow
 if not exist logi mkdir logi
-echo %date% %time:~0,5% Harmonogram: start>> logi\przebiegi.txt
+>> logi\przebiegi.txt echo %date% %time:~0,5% Harmonogram: start
 "C:\Users\kacpe\anaconda3\python.exe" porownaj_zegarki.py
 set KOD=%errorlevel%
-echo %date% %time:~0,5% Harmonogram: koniec, kod %KOD%>> logi\przebiegi.txt
+>> logi\przebiegi.txt echo %date% %time:~0,5% Harmonogram: koniec, kod %KOD%
+if "%KOD%"=="0" call :wyslij
 if not "%KOD%"=="0" (
     echo.
     echo Skrypt nie dokonczyl pracy - przeczytaj komunikat powyzej albo plik w folderze logi.
@@ -19,3 +21,42 @@ if not "%KOD%"=="0" (
     echo Gotowe. Okno zamknie sie samo za 5 minut.
     timeout /t 300
 )
+goto :eof
+
+
+:wyslij
+rem Bez pytania o haslo: gdy logowanie wygaslo, push konczy sie bledem zamiast czekac na okno logowania.
+set GIT_TERMINAL_PROMPT=0
+set GCM_INTERACTIVE=never
+where git >nul 2>nul || (>> logi\przebiegi.txt echo %date% %time:~0,5% GitHub: nie ma programu git& goto :eof)
+git diff --quiet -- historia_cen.xlsx
+if not errorlevel 1 (
+    >> logi\przebiegi.txt echo %date% %time:~0,5% GitHub: historia_cen.xlsx bez zmian, nic do wyslania
+    goto :eof
+)
+echo.
+echo Wysylam historia_cen.xlsx na GitHuba...
+rem tylko ten plik, nawet gdy inne zmiany czekaja w Kontroli zrodla
+git commit -q -m "Ceny z %date%" -- historia_cen.xlsx
+if errorlevel 1 (
+    >> logi\przebiegi.txt echo %date% %time:~0,5% GitHub: commit nie powiodl sie
+    goto :eof
+)
+git push -q origin main
+if not errorlevel 1 goto wyslane
+rem push odrzucony, np. gdy na GitHubie jest nowszy commit: dociagnij go i sprobuj jeszcze raz
+git pull -q --rebase --autostash origin main
+if errorlevel 1 (
+    git rebase --abort >nul 2>nul
+    >> logi\przebiegi.txt echo %date% %time:~0,5% GitHub: push i pull nie powiodly sie - commit czeka lokalnie, wyslij recznie
+    goto :eof
+)
+git push -q origin main
+if errorlevel 1 (
+    >> logi\przebiegi.txt echo %date% %time:~0,5% GitHub: push nie powiodl sie - commit czeka lokalnie, wyslij recznie
+    goto :eof
+)
+:wyslane
+>> logi\przebiegi.txt echo %date% %time:~0,5% GitHub: wyslano historia_cen.xlsx
+echo Wyslano.
+goto :eof
