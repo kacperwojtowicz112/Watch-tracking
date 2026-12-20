@@ -1,0 +1,220 @@
+# Wybór zegarka i porównywarka cen
+
+Kontekst z rozmów z 16-18.12.2026. Użytkownik pisze po polsku, odpowiadaj po polsku.
+
+## Cel
+
+Użytkownik chce kupić zegarek męski i znaleźć go w najniższej cenie w zaufanym sklepie. Do porównywania cen służy `porownaj_zegarki.py`.
+
+**Stan na teraz (19.12.2026):**
+- Od 18.12.2026, na prośbę użytkownika, cały projekt opiera się **tylko** na zegarkach z jego pliku `Zegarki męskie 500–10 000 zł – ceny regularne.xlsx` (110 modeli; plik leży w folderze projektu). Dawna Baza ok. 37 tys. zegarków została usunięta, bo sprawdzanie trwało za długo. 19.12.2026 folder `archiwum/` (stary kod, stara baza i Excel) trafił do Kosza Windows, a z `ceny.db` usunięto wiersze zegarków spoza listy (z 58 do 3 MB, wynik w Excelu bez zmian).
+- Do listy dopisano 8 dawnych kandydatów z rozmowy z 16.12 (lista niżej), więc arkusz Zegarki ma 118 wierszy.
+- Użytkownik nie wybrał jeszcze modelu.
+- Pierwszy pełny przebieg 19.12.2026 (21:5x-22:2x, ok. 30 minut, kod wyjścia 0) dał 763 nowe odczyty i 91 modeli do kupienia. Opinie: TAK 42, RACZEJ TAK 47, RACZEJ NIE 2, BRAK OFERTY 27; nie było SUPER ani „podejrzanie tanio”. Pięć sklepów na Shopify dostało 429 (patrz „Blokady”).
+- Przegląd z 19.12.2026 wieczorem (sondy w scratchpadzie, nie w projekcie):
+  - wszystkie linki z arkusza Zegarki sprawdzone na żywo;
+  - poprawione numery wariantów, usunięte warianty spoza rodziny;
+  - dopisane warianty Christopher Ward;
+  - włączone sklepy Longines, Christopher Ward i zegarki.pl;
+  - zegaris.pl przestawiony na strony produktów (patrz „Etap 2”);
+  - drugi przebieg 19.12 (23:16-23:57, kod 0), potem osobno Christopher Ward i GM-B2100AD-5AER;
+  - wynik: 93 modele do kupienia; TAK 41, RACZEJ TAK 49, RACZEJ NIE 2, SUPER 1 (Orient Bambino RA-AC0019L10B za 949 zł w zegarek.net, sprawdzone na żywo; inne sklepy 1106-1580 zł), BRAK OFERTY 25;
+  - plik otwiera się w Excelu;
+  - przy okazji naprawiony błąd w `Szukacz._pobierz_mape`: kolejka była tą samą listą co mapy podane w arkuszu, więc podana mapa pasująca do `POMIN_MAPY` (np. „image”) była pomijana.
+
+## Repozytorium (od 20.12.2026)
+
+Projekt leży w `Desktop\projekt\Watch-trancking`, czyli w repozytorium git użytkownika na GitHubie (Watch-trancking). Commity i push robi użytkownik. `.gitignore` pomija pamięć podręczną: `mapy_sklepow/`, `strony_sklepow/`, `kursy.json`, `odmowy.json`, `__pycache__/`. `ceny.db` i oba pliki Excela są w repozytorium. Zadanie w Harmonogramie wskazuje na `uruchom_codziennie.cmd` w tym folderze.
+
+## Wymagania użytkownika
+
+- Zegarek męski, na co dzień, ale dobrze wyglądający z eleganckim ubraniem.
+- Dobre opinie, dobra jakość, w miarę prestiżowa marka.
+- Budżet: najpierw 500-600 zł, potem 1000-1500 zł. Lista z 18.12 obejmuje 550-13 700 zł (cena regularna).
+- Tylko sprawdzone, wiarygodne sklepy.
+
+## Lista zegarków użytkownika
+
+Plik `Zegarki męskie 500–10 000 zł – ceny regularne.xlsx`, arkusz Zegarki. Wiersze 1-3 to tytuł i uwagi, nagłówek jest w wierszu 5, a 110 modeli w wierszach 6-115.
+
+Kolumny: Marka, Model, Cena regularna, Ocena (1–5), Werdykt w cenie regularnej, Styl, Mechanizm, Średnica (mm), Źródło ceny, Dlaczego warto / uwagi. Werdykt, Styl i Źródło ceny mają listy rozwijane (arkusz Dropdown options).
+
+Model to rodzina, np. „Tissot PRX 40 Powermatic 80”, a nie jeden numer katalogowy. Ceny w pliku są często szacunkiem z EUR/GBP.
+
+**Dawni kandydaci** (dopisani na końcu arkusza Zegarki, każdy z jednym wariantem, Śledzony = tak):
+
+| Model | Numer | Cena regularna |
+|---|---|---|
+| Tissot PR 100 | T150.410.11.041.00 | 1450 zł |
+| Tissot Everytime Gent | T143.410.16.041.00 | 1300 zł |
+| Tissot Classic Dream | T129.410.16.013.00 | 1300 zł |
+| Casio Edifice | EFK-100D-2AER | 1299 zł |
+| Orient Flusso | RA-BB0202N30B | 1350 zł |
+| Citizen Super Titanium | AW1240-57E | 1390 zł |
+| Seiko Classic | SUR309P1 | 1200 zł |
+| Seiko Classic | SUR555P1 | 1500 zł |
+
+Śledzone są też całe rodziny Orient Bambino i Citizen Tsuyosa NJ0150 (dawni kandydaci, teraz na liście użytkownika).
+
+**Rekomendacja z rozmowy 16.12:** Tissot PR 100 jako najbardziej uniwersalny; wśród automatów Citizen Tsuyosa. Odradzane były marki modowe (Hugo Boss, Emporio Armani, Daniel Wellington).
+
+## Plik `historia_cen.xlsx` (od 18.12.2026)
+
+Arkusze:
+- **Zegarki:** jeden wiersz na model z listy. Najpierw 10 kolumn użytkownika (z listami rozwijanymi i kolorami z jego pliku), potem kolumny liczone przez skrypt: Najniższa cena teraz, Wariant (numer), Sklep, Dostępność, Link, Ostatnie sprawdzenie, Najniższa cena w historii, Najniższa w historii: wariant, sklep i data, Średnia cena w historii (wariantu pokazanego teraz), Najniższa teraz jako % średniej, Wariantów, Status, Opinia: czy wart tej ceny, Śledzony. Model pokazuje najtańszy dziś dostępny wariant. Kolejność wierszy i własne kolumny zostają.
+- **Warianty:** numery katalogowe każdego modelu (kolory, paski, bransolety), 986 wierszy (19.12.2026: −7, +27 Christopher Ward). Kolumny: Rodzina (= „Marka Model” z arkusza Zegarki), Producent, Model (numer), Inne numery (inny zapis tego samego numeru, oddzielone średnikiem), Nazwa, Cena regularna, ceny teraz i w historii oraz kolumna z ceną dla każdego sprawdzanego sklepu. Użytkownik może dopisywać i usuwać wiersze. Rodzina, której nie ma w Zegarkach, dostaje tam nowy wiersz.
+- **Sklepy:** 58 wierszy, 27 sprawdzanych (od 19.12.2026; 9 nowych wierszy to odrzuceni kandydaci z powodem w Uwagach). Kolumny: Sklep, Wyszukiwarka (adres z `{numer}`), Sprawdzać, Uwagi, Jak skrypt szuka (wypełnia skrypt), oraz od 18.12:
+  - Mapa strony: adresy map oddzielone spacją, gdy domyślne z robots.txt nie wystarczają;
+  - Adresy zawierają: filtr adresów, kilka możliwości po średniku (np. `/pl-pl/`; w sklepach Shopify z domeną, np. `brew-watches.com/products/`, bo mapy mają też wersje językowe, np. japońską w jenach);
+  - Numer modelu: „na stronie”, gdy adresy nie mają numerów (skrypt czyta „Kod producenta” albo sku/mpn z JSON-LD);
+  - Marki: tylko te marki (sklepy producentów).
+- **Historia:** jak wcześniej, jeden wiersz to okres stałej ceny (Od, Do, Sprawdzeń, Producent, Model, Nazwa, Sklep, Cena, Dostępność, Link, Uwagi). Przeniesiono tylko wiersze wariantów z listy (1869 z ok. 66 tys.), resztę z `ceny.db` przepisał `--zapisz`. Po 1 000 000 wierszy powstaje Historia 2.
+- **Opis listy:** uwagi z nagłówka pliku użytkownika. **Dropdown options** (ukryty): listy rozwijane.
+
+Przed zapisem `uporzadkuj_widoki` (ceny_bazy.py) układa od nowa widok każdego arkusza. Każde `freeze_panes` w openpyxl dopisuje zaznaczenia i 19.12.2026 Excel uznał przez to plik za uszkodzony.
+
+Średnie w Historii to wartości, nie formuły. Po ręcznej zmianie w Historii przelicza je `--zapisz`.
+
+## Skrypty
+
+Python 3.9+, zależności: `requests`, `beautifulsoup4`, `openpyxl`, `lxml`.
+
+```
+python porownaj_zegarki.py               # śledzone, potem wszystkie warianty (Ctrl+C przerywa i zapisuje)
+python porownaj_zegarki.py --minuty 60   # strony produktów najwyżej 60 minut
+python porownaj_zegarki.py H70455140     # wybrane (numer, nazwa wariantu albo rodziny, producent), do 100
+python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, bez internetu
+```
+
+- `porownaj_zegarki.py`: start, etap 1 (śledzone: każdy wariant w każdym sklepie, sklepy równolegle), odczyt cen ze stron, `Szukacz` (mapy stron, wyszukiwarki), `Robots`, `Pobieracz`, kursy walut.
+- `ceny_bazy.py`: etap 2 (wszystkie warianty), `ceny.db`, zapis Excela, `Klucze` (numery i Inne numery wariantów), `klucz_z_adresu`.
+- `baza_zegarkow.py`: listy kategorii zegarownia.pl i zegaris.pl (`LISTY`, pamięć stron w `strony_sklepow/` na 12 h) oraz zasady numerów (`klucz_modelu`). Od 19.12.2026 nie uruchamia się go osobno: czytniki pięciu innych sklepów i odczyt szkła, wodoszczelności i średnicy usunięte.
+- `opinie.py`: opinia, czy zegarek wart dzisiejszej ceny.
+- `postep.py`: paski postępu.
+- `uruchom_codziennie.cmd`: start z Harmonogramu zadań Windows. Zadanie „Porownywarka cen zegarkow” (od 19.12.2026) działa codziennie o 12:00, tylko gdy użytkownik jest zalogowany. Ma ustawione: wybudzanie, nadrabianie pominiętego uruchomienia, limit 6 h, bez drugiej kopii naraz. Python: `C:\Users\kacpe\anaconda3\python.exe`. Po błędzie (np. gdy Excel jest otwarty) okno zostaje na godzinę, po sukcesie na 5 minut.
+
+**Etap 1:** warianty rodzin z Śledzony = „tak”. Linki z Historii i `ceny.db`, a gdy ich brak, szukanie w mapie strony: najpierw po numerze, potem po Inne numery. Adres musi wskazywać ten wariant tak samo jak w etapie 2: numer jako całe słowa adresu, wygrywa najdłuższy pasujący numer z listy, krótki numer tylko z nazwą producenta w adresie lub domenie. Bez tego Sinn 556 I łapał stronę 556 I B, a numer Nomosa 739 adresy innych zegarków.
+
+**Etap 2:** zegarownia.pl i zegaris.pl nie mają mapy strony, więc skrypt czyta ich listy kategorii; reszta sklepów ze stron produktów z mapy.
+- Z list zapisywane są tylko warianty z listy. Od 19.12.2026 wcześniej trafiało tam ok. 17,7 tys. zegarków zegarowni na przebieg, a `ceny.db` puchła.
+- zegarownia.pl: cena i dostępność z list.
+- zegaris.pl (`LISTY_TYLKO_LINKI`): z list tylko linki (`Ceny.dodaj_strony`), a cena i dostępność ze strony produktu, jak w sklepach z mapą (`sprawdz_strony(..., z_mapy=False)`, uruchamiane po odczycie list).
+- Powód zmiany dla zegaris.pl: lista nie podaje dostępności. 19.12 sześć z siedmiu najtańszych ofert z tych list było na stronie wyprzedanych, a strona Bambino RA-AC0P04Y10B za 864 zł przekierowywała na listę Seiko. Kolejka (`ODSTEP`): niesprawdzone, potem od najstarszej ceny; ponownie po 20 h, niedostępne i błędy po 7 dniach, nieaktualne po 30. W sklepach „na stronie” skrypt raz czyta każdą stronę zegarka marek z listy (w sklepach z wieloma markami filtr po nazwie marki w adresie) i zapamiętuje numer; strony innych zegarków sprawdza ponownie po 30 dniach.
+
+**Inny produkt pod numerem zegarka:** gdy strona ma jeden produkt, a jego sku lub mpn to numer wariantu z doklejonym drugim numerem (co najmniej 5 cyfr), strona jest „nieaktualna” (`inny_produkt` w porownaj_zegarki.py). 19.12.2026 tissotwatches.com/pl-pl/T1374101104100-T852047701.html (pasek za 260 zł) dał PRX 40 Quartz cenę 260 zł i ocenę SUPER. Wpis usunięty z Historii i `ceny.db` 19.12, a link oznaczony w `ceny.db` jako nieaktualny.
+
+**Czas:** przebieg trwa ok. 30-40 minut. Numery ze stron apart.pl (2343) i wkruk.pl (3285) są już odczytane, więc dawny szacunek 2-3 godzin nie obowiązuje. Najwięcej stron wariantów ma zegarek.net, a timetrend.pl ma `Crawl-delay: 10`. Wspólna kolejka Shopify może wydłużyć przebieg o kilka minut.
+
+**Waluty:** ceny w obcej walucie są przeliczane po średnim kursie NBP (tabela A, `kursy.json`, raz dziennie; gdy NBP nie odpowiada, kurs przybliżony z `KURSY_ZAPAS`). Do USD, CHF i GBP doliczany jest VAT 23% z dopiskiem o możliwym cle. Opis przeliczenia trafia do Uwag w Historii.
+
+**Blokady:** kod 401, 403 lub 429 zapisuje sklep w `odmowy.json` na 2 dni. 18.12: dolinski.pl, zodiacwatches.com. Od 19.12 dolinski.pl ma ochronę Cloudflare („Just a moment…”, 403 już na robots.txt), więc skrypt traktuje cały sklep jako zabroniony; nie obchodzić.
+
+**Shopify:** sklepy brew-watches.com, balticus-watches.com, timex.eu, doxawatches.com i henryarcher.com działają na Shopify za Cloudflare. 19.12 o 21:56 wszystkie pięć dostało 429 w tej samej sekundzie, na początku etapu 2, gdy każdy był pytany co 3 s równolegle. Od tego czasu przerwy są wspólne dla wszystkich wątków (`OSTATNIO`, `ZAMEK_PRZERW` w porownaj_zegarki.py). Host, który odpowie nagłówkiem `powered-by: Shopify` albo `x-shopid`, trafia do `NA_SHOPIFY`. Wszystkie takie sklepy mają jedną kolejkę, czyli łącznie najwyżej jedno zapytanie co 3 s. Wpisy 429 z 19.12 wygasają 21.12 około 22:00; ceny tych sklepów z 19.12 rano zostały.
+
+## Sklepy
+
+Sprawdzane (27):
+
+| Sklep | Uwagi |
+|---|---|
+| zegarek.net | 1. miejsce Opineo 2026, Ceneo 4,9/5 |
+| zegarki.pl | od 19.12.2026; mapa strony z numerami (266 wariantów z listy); niezależnych opinii nie znaleziono |
+| zegarownia.pl | Ceneo 4,6/5; bez mapy strony, wyszukiwarka zabroniona, ceny z list |
+| zegarki.zgora.pl | Ceneo 4,9/5 |
+| zegarmistrzlodz.com.pl | Tempus, Łódź |
+| dolinski.pl | Wrocław; od 19.12 Cloudflare blokuje automaty (sprawdzać ręcznie) |
+| zegarkicentrum.pl | Gdańsk |
+| zegaris.pl | Rzeszów; linki z list, ceny ze stron produktów |
+| timetrend.pl | Grupa ZIBI, TrustMate 4,8/5; Crawl-delay 10 |
+| wkruk.pl | numer ze strony; mieszane opinie o zakupach online |
+| zegarmistrz.com | Kraków; JSON-LD brutto, na stronie netto |
+| apart.pl | sieć jubilerska; numer ze strony (sku w JSON-LD) |
+| zatokazegarkow.pl | autoryzowany dealer Sinn; adresy bez numerów, dlatego warianty Sinna mają końcówkę adresu w Inne numery |
+| swatch.com, tissotwatches.com, hamiltonwatch.com | sklepy producentów, wersje `/pl-pl/`, ceny w zł |
+| alpinawatches.com, balticus-watches.com | sklepy producentów, ceny w zł |
+| nomos-glashuette.com (en-pl), timex.eu, laco.de, junghans.de, henryarcher.com | sklepy producentów, ceny w EUR (Henry Archer czasem DKK) |
+| doxawatches.com, brew-watches.com | sklepy producentów, USD + VAT |
+| longines.com | od 19.12.2026; mapa `/pl/sitemap/products.xml`, filtr `/pl/p/`, cena w zł w JSON-LD |
+| christopherward.com | od 19.12.2026; strony zegarków są w mapie obrazków `sitemap_1-image.xml`, ceny w EUR. Sku z końcówką paska (np. C63-39ADA4-S00K0-RK) to strony tego samego wariantu (C63-39ADA4-S00K0) |
+
+Nie sprawdzane (Sprawdzać = nie, powód w Uwagach) to sklepy producentów: Casio, Citizen, Seiko, Orient, Orient Star, Victorinox, Bulova, Błonie, Baltic, Certina, Mido, Stowa, Squale, Maurice Lacroix, Frederique Constant, Sinn, Formex, Zodiac, Oris, Grand Seiko, Tudor i Raymond Weil (ceny w CHF). Powody ponownie sprawdzone 19.12.2026:
+- brak ceny w kodzie strony: Seiko, Certina, Maurice Lacroix, Frederique Constant, Oris, Grand Seiko;
+- cena tylko w tekście strony: citizen.pl, Baltic, Stowa;
+- brak mapy strony albo mapa bez produktów: Bulova, Błonie, Victorinox;
+- odmowa dostępu: Casio (403), Sinn i Formex (robots.txt);
+- błędy połączenia: Orient (HTTPS), Orient Star (adres nie istnieje), Squale (serwer zrywa połączenie);
+- brak polskiej wersji: Mido.
+
+Odrzuceni kandydaci (19.12.2026, wiersze w Sklepy):
+- fabrykazegarkow.pl: brak mapy, wyszukiwarka zabroniona;
+- yes.pl: Cloudflare;
+- e-zegarki.pl: od razu kod 429;
+- strojny.pl i zegarkinareke.pl: błędny certyfikat;
+- zegarkionline.pl: brak mapy i wyszukiwarki;
+- jubitom.com: przekierowuje do apart.pl;
+- zegarkiclub.pl: przekierowuje na inną stronę;
+- mastersintime.com: sklep zagraniczny bez mapy.
+
+Poza listą: swiss.com.pl (dużo złych opinii o zakupach online). Na Allegro, Amazonie i Kauflandzie trzeba sprawdzać sprzedawcę.
+
+## Jak powstały Warianty
+
+Ze starej Bazy (sklepy) według reguł na numer i nazwę dla każdej rodziny (skrypt jednorazowy, niedołączony), plus warianty z map stron producentów:
+- Hamilton: ceny w zł z hamiltonwatch.com/pl-pl;
+- Henry Archer, Brew, Nomos: w kolumnie Model jest końcówka adresu strony, bo adresy nie mają numerów;
+- Sinn: numery z Zatoki;
+- Raymond Weil: sku;
+- ręcznie: BM8180, Longines Spirit L3.810, Tudor M79950, Grand Seiko SBGX261, MoonSwatch SO33M100.
+
+Ten sam numer zapisany inaczej (Junghans 027/3700.02 i 27/3700.02, Laco LA-861688.2 i 861688.2) jest jednym wierszem z Inne numery.
+
+**Poprawki z 19.12.2026** (kopia sprzed zmian: scratchpad `diag\historia_przed_poprawkami_1912.xlsx`):
+- Numery: GA-B2100 -3AER → GA-B2100-3AER; NY004009EE → NY0040-09EE; GMW-B5000EH-1 → GMW-B5000EH-1ER.
+- Maurice Lacroix: obcięte AI6008-SS001-130 i AI6008-SS001-430- były duplikatami wierszy …-130-1 i …-430-1. Usunięte, a dawny zapis trafił do Inne numery tych wierszy, bo zegarkicentrum ma go w adresie.
+- Usunięte warianty spoza rodziny: Timex TW2Y05900 i TW2Y06000 (Q 1982 Ana-Digi 33 mm w rodzinie Q Reissue 38) oraz Oris Lady 36 mm (2 warianty w rodzinie 40 mm).
+- Usunięty duplikat RA-AP0003S, bo jest wiersz RA-AP0003S30B; jego oferta w `ceny.db` przeniesiona na RA-AP0003S30B.
+- Dopisane 27 wariantów Christopher Ward: C63 Sealander Automatic (5), C60 Trident Pro 300 (9), The Twelve (13).
+- Do przejrzenia, ale zostawione: wariant regionalny Orient Kamasu „RA-AA0820R19BVDCLXSB” (taki numer jest w adresie zegarek.net); cena regularna GA-2100CC-3AER 1500 zł (Coca-Cola, zegaris.pl), choć inne sklepy chcą 799-990 zł.
+
+**Modele bez wariantów (17):**
+- Mido (8 modeli);
+- Hamilton Intra-Matic Auto i Jazzmaster Performer (nie ma ich w polskim sklepie Hamiltona);
+- Baltic Aquascaphe, Stowa Flieger Klassik, Formex Essence, Zodiac Super Sea Wolf, Victorinox FieldForce GMT, Swatch Scuba Fifty Fathoms, Brew Metric Manual Wind.
+
+MoonSwatch i Scuba Fifty Fathoms Swatch sprzedaje tylko w salonach (swatch.com ma online tylko paski). Grand Seiko i Tudor mają warianty, ale żaden sprawdzany sklep nie podaje ceny online (wkruk.pl je sprzedaje: możliwe, że znajdzie po numerze ze strony).
+
+## Opinia (`opinie.py`)
+
+Stałe reguły: klasa marki, cena względem mediany podobnych (`MIN_DO_WZORCA` = 5), obniżka względem ceny regularnej z arkusza Zegarki, minusy. SUPER to wąskie sito na wyjątkowe okazje. Cena poniżej 40% najtańszej w innych sklepach (albo ceny regularnej) dostaje „podejrzanie tanio - sprawdź” i najwyżej RACZEJ TAK (`PODEJRZANIE_TANIO`). Reguła o szkle mineralnym usunięta 19.12 (dane o szkle były tylko w dawnej Bazie). Mechanizm pochodzi z kolumny Mechanizm użytkownika (`mechanizm_z_opisu`). 18.12 poprawiona literówka „Tisso ” (Tissot był „mało znaną marką”) i dopisane marki z listy (Hamilton, Mido, Nomos, Sinn, Tudor, Grand Seiko i inne).
+
+## Przyjęte zasady, których warto się trzymać
+
+- Nie obchodzić blokad, CAPTCHA ani robots.txt. Przy odmowie skrypt prosi o ręczne sprawdzenie.
+- Nie skracać przerw między zapytaniami (3 s, więcej, gdy robots.txt każe). Skrypt służy do użytku prywatnego, raz lub dwa razy dziennie.
+- Nie scrapować Ceneo.
+- Nie pokazywać niedostępnej oferty jako najtańszej.
+
+## Co wiadomo o stronach sklepów
+
+- zegarek.net: JSON-LD w `@graph`, meta `product:price:amount`; brak towaru: „obecnie wybrany produkt nie jest dostępny”. Mapa ok. 140 tys. adresów (250 MB, 2 min).
+- zegarownia.pl: cena także dla wyprzedanych; `OutOfStock` lub „chwilowo niedostępny”.
+- dolinski.pl: `@type` jako pełny adres, `offers` lista.
+- zegaris.pl, zegarki.zgora.pl: cena w meta, dostępność w mikrodanych.
+- zegarkicentrum.pl: cena bywa tylko w `priceSpecification`.
+- zegarmistrz.com: kilka bloków JSON-LD o tym samym `@id` (`scal_po_id`).
+- zatokazegarkow.pl: cena w mikrodanych; mapa produktów pod `/console/integration/execute/name/GoogleSitemap/...`.
+- Mapy stron są zapamiętywane w `mapy_sklepow/` na 30 dni; nazwa pliku zależy od kolumny Mapa strony.
+
+## Znane ograniczenia
+
+- Skrypt nie widzi kodów rabatowych ani cen po negocjacji (np. dolinski.pl XMAS, zegaris.pl „Zapytaj o rabaty”).
+- Ceny w obcej walucie to przybliżenie (kurs NBP, bez kosztów dostawy i cła).
+- Model nowy w sklepie może być niewidoczny do 30 dni (mapa w `mapy_sklepow/`).
+- zegarownia.pl i zegaris.pl: lista pokazuje tylko część zegarków; brakujący link można dopisać w Historii (Model i Link).
+- Adres Sinna `sinn-u50-s-bs` jest liczony jako U50 S (wariant BS nie ma numeru na stronie).
+
+## Następne kroki
+
+1. Po 21.12 sprawdzić, czy wspólna kolejka Shopify wystarcza (czy brew, balticus, timex.eu, doxa i henryarcher znów nie dostają 429).
+2. Uzupełnić warianty 17 modeli bez numerów, jeśli użytkownik zechce (np. ręcznie w arkuszu Warianty).
+3. Gdy użytkownik wybierze 2-3 modele, porównać ich ceny i dostępność.

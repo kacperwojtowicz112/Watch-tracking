@@ -1,0 +1,9 @@
+# Pamięć podręczna skryptu (odtwarza się sama)
+__pycache__/
+mapy_sklepow/
+strony_sklepow/
+kursy.json
+odmowy.json
+
+# Plik blokady otwartego Excela
+~$*.xlsx
