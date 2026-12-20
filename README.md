@@ -46,6 +46,24 @@ Każde uruchomienie zostawia ślad w folderze `logi/`:
 
 `uruchom_codziennie.cmd` służy do startu z Harmonogramu zadań Windows. Uruchamia skrypt w swoim folderze, dopisuje start i kod wyjścia do `logi/przebiegi.txt`, a po błędzie zostawia okno otwarte, żeby było widać, co się stało. Ścieżkę do Pythona trzeba dopasować do swojego komputera.
 
+## Aplikacja z filtrami (Streamlit)
+
+`app.py` to przeglądarka danych z `historia_cen.xlsx` w przeglądarce internetowej. Plik Excela jest tylko czytany. Nowe dane po przebiegu skryptu pojawiają się same.
+
+Na Windows wystarczy dwukliknąć `aplikacja.cmd`. Za pierwszym razem tworzy on środowisko `.venv` z bibliotekami z `requirements-app.txt` (2-3 minuty), potem otwiera aplikację. Ręcznie:
+
+```
+pip install -r requirements-app.txt
+streamlit run app.py
+```
+
+Co można zrobić:
+
+- **Filtrować zegarki:** wyszukiwanie tekstem, marka, styl, rodzaj mechanizmu, opinia skryptu, werdykt, najtańszy sklep, a także zakres ceny dziś i ceny regularnej, średnica, minimalna ocena i obniżka. Można też pokazać tylko dostępne albo tylko śledzone.
+- **Zegarki:** tabela z klikalnymi linkami do ofert, sortowaniem i eksportem do CSV.
+- **Szczegóły modelu:** warianty z ceną w każdym sklepie, wykres historii cen według sklepów i lista odczytów.
+- **Wszystkie warianty, Sklepy:** tabele z własnymi filtrami.
+
 ## Plik wyników: `historia_cen.xlsx`
 
 | Arkusz | Zawartość |
@@ -88,6 +106,7 @@ Projekt jest do użytku prywatnego i stara się nie obciążać sklepów:
 | `ceny.db` | Zapamiętane linki i odczyty cen |
 | `historia_cen.xlsx` | Wyniki |
 | `requirements.txt` | Potrzebne biblioteki |
+| `app.py`, `aplikacja.cmd`, `requirements-app.txt` | Aplikacja z filtrami (Streamlit) |
 
 Foldery `mapy_sklepow/` i `strony_sklepow/` oraz pliki `kursy.json` i `odmowy.json` to pamięć podręczna, a `logi/` to zapis uruchomień. Skrypt tworzy je sam i nie ma ich w repozytorium.
 

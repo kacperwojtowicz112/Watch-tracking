@@ -1,0 +1,4 @@
+# Aplikacja app.py (przeglądarka danych z historia_cen.xlsx)
+streamlit>=1.40
+pandas>=2.2
+openpyxl>=3.1

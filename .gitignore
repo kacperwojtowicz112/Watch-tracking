@@ -10,3 +10,6 @@ logi/
 
 # Plik blokady otwartego Excela
 ~$*.xlsx
+
+# Środowisko aplikacji (aplikacja.cmd tworzy je samo)
+.venv/

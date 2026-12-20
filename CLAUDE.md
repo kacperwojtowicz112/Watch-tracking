@@ -97,6 +97,15 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 - `postep.py`: paski postępu.
 - `uruchom_codziennie.cmd`: start z Harmonogramu zadań Windows. Zadanie „Porownywarka cen zegarkow” (od 19.12.2026) działa codziennie o 12:00, tylko gdy użytkownik jest zalogowany. Ma ustawione: wybudzanie, nadrabianie pominiętego uruchomienia, limit 6 h, bez drugiej kopii naraz. Python: `C:\Users\kacpe\anaconda3\python.exe`. Po błędzie (np. gdy Excel jest otwarty) okno zostaje na godzinę, po sukcesie na 5 minut. 20.12 o 12:00 zadanie nie zostawiło śladu (historia zadań była wyłączona, przyczyna nieznana). Od 20.12 historia zadań jest włączona (dziennik Microsoft-Windows-TaskScheduler/Operational). Próbne uruchomienie z Harmonogramu 20.12 o 13:05 zakończyło się kodem 0 (skrypt pracował 13:05-13:41).
 
+**Aplikacja Streamlit (od 20.12.2026):**
+- `app.py` tylko czyta historia_cen.xlsx przez openpyxl (`st.cache_data`, kluczem jest chwila zmiany pliku).
+- Zakładki: Zegarki, Szczegóły modelu (warianty, wykres historii z Historia: okres Od-Do jako dwa punkty), Wszystkie warianty, Sklepy.
+- Uruchamia ją `aplikacja.cmd`: tworzy `.venv` z `requirements-app.txt` i startuje `streamlit run app.py`.
+- Osobne środowisko jest potrzebne, bo w Anacondzie pyarrow, numexpr i bottleneck są zbudowane pod NumPy 1.x, a zainstalowany jest NumPy 2.4. Przez to `st.dataframe` się wysypuje.
+- W `.venv` 20.12: streamlit 1.68, pandas 3.1, pyarrow 26.
+- W pandas 3 `astype(str)` zostawia NaN, więc tekst do wyszukiwania składa `tekst_wierszy`. Numery są zamieniane na tekst, bo Arrow nie przyjmuje kolumn z liczbami i tekstami naraz. Zamiast `use_container_width` jest `width="stretch"`.
+- Test bez przeglądarki: `streamlit.testing.v1.AppTest` (skrypt w scratchpadzie `st_test\test_app.py`).
+
 **Etap 1:** warianty rodzin z Śledzony = „tak”. Linki z Historii i `ceny.db`, a gdy ich brak, szukanie w mapie strony: najpierw po numerze, potem po Inne numery. Adres musi wskazywać ten wariant tak samo jak w etapie 2: numer jako całe słowa adresu, wygrywa najdłuższy pasujący numer z listy, krótki numer tylko z nazwą producenta w adresie lub domenie. Bez tego Sinn 556 I łapał stronę 556 I B, a numer Nomosa 739 adresy innych zegarków.
 
 **Etap 2:** zegarownia.pl i zegaris.pl nie mają mapy strony, więc skrypt czyta ich listy kategorii; reszta sklepów ze stron produktów z mapy.
