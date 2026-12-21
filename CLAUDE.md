@@ -54,6 +54,13 @@ Model to rodzina, np. „Tissot PRX 40 Powermatic 80”, a nie jeden numer katal
 | Seiko Classic | SUR309P1 | 1200 zł |
 | Seiko Classic | SUR555P1 | 1500 zł |
 
+**Dopisany 20.12.2026 na prośbę użytkownika:** Hamilton American Classic PSR Digital Quartz.
+- Ostatni wiersz arkusza Zegarki, Śledzony = tak, cena regularna 4000 zł (hamiltonwatch.com/pl-pl).
+- Warianty: H52414130 (bransoleta) i H52414131 (zielony wyświetlacz, bransoleta).
+- Sprzedaje go też zegarki.pl.
+- PSR 74 (H52304130, H52314130, mniejszy) to osobny model i nie został dodany.
+- Kopia sprzed zmiany: scratchpad `diag\historia_przed_PSR.xlsx`.
+
 Śledzone są też całe rodziny Orient Bambino i Citizen Tsuyosa NJ0150 (dawni kandydaci, teraz na liście użytkownika).
 
 **Rekomendacja z rozmowy 16.12:** Tissot PR 100 jako najbardziej uniwersalny; wśród automatów Citizen Tsuyosa. Odradzane były marki modowe (Hugo Boss, Emporio Armani, Daniel Wellington).
@@ -62,7 +69,7 @@ Model to rodzina, np. „Tissot PRX 40 Powermatic 80”, a nie jeden numer katal
 
 Arkusze:
 - **Zegarki:** jeden wiersz na model z listy. Najpierw 10 kolumn użytkownika (z listami rozwijanymi i kolorami z jego pliku), potem kolumny liczone przez skrypt: Najniższa cena teraz, Wariant (numer), Sklep, Dostępność, Link, Ostatnie sprawdzenie, Najniższa cena w historii, Najniższa w historii: wariant, sklep i data, Średnia cena w historii (wariantu pokazanego teraz), Najniższa teraz jako % średniej, Wariantów, Status, Opinia: czy wart tej ceny, Śledzony. Model pokazuje najtańszy dziś dostępny wariant. Kolejność wierszy i własne kolumny zostają.
-- **Warianty:** numery katalogowe każdego modelu (kolory, paski, bransolety), 986 wierszy (19.12.2026: −7, +27 Christopher Ward). Kolumny: Rodzina (= „Marka Model” z arkusza Zegarki), Producent, Model (numer), Inne numery (inny zapis tego samego numeru, oddzielone średnikiem), Nazwa, Cena regularna, ceny teraz i w historii oraz kolumna z ceną dla każdego sprawdzanego sklepu. Użytkownik może dopisywać i usuwać wiersze. Rodzina, której nie ma w Zegarkach, dostaje tam nowy wiersz.
+- **Warianty:** numery katalogowe każdego modelu (kolory, paski, bransolety), 988 wierszy (19.12.2026: −7, +27 Christopher Ward; 20.12: +2 Hamilton PSR). Kolumny: Rodzina (= „Marka Model” z arkusza Zegarki), Producent, Model (numer), Inne numery (inny zapis tego samego numeru, oddzielone średnikiem), Nazwa, Cena regularna, ceny teraz i w historii oraz kolumna z ceną dla każdego sprawdzanego sklepu. Użytkownik może dopisywać i usuwać wiersze. Rodzina, której nie ma w Zegarkach, dostaje tam nowy wiersz.
 - **Sklepy:** 58 wierszy, 27 sprawdzanych (od 19.12.2026; 9 nowych wierszy to odrzuceni kandydaci z powodem w Uwagach). Kolumny: Sklep, Wyszukiwarka (adres z `{numer}`), Sprawdzać, Uwagi, Jak skrypt szuka (wypełnia skrypt), oraz od 18.12:
   - Mapa strony: adresy map oddzielone spacją, gdy domyślne z robots.txt nie wystarczają;
   - Adresy zawierają: filtr adresów, kilka możliwości po średniku (np. `/pl-pl/`; w sklepach Shopify z domeną, np. `brew-watches.com/products/`, bo mapy mają też wersje językowe, np. japońską w jenach);
@@ -95,7 +102,14 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 - `baza_zegarkow.py`: listy kategorii zegarownia.pl i zegaris.pl (`LISTY`, pamięć stron w `strony_sklepow/` na 12 h) oraz zasady numerów (`klucz_modelu`). Od 19.12.2026 nie uruchamia się go osobno: czytniki pięciu innych sklepów i odczyt szkła, wodoszczelności i średnicy usunięte.
 - `opinie.py`: opinia, czy zegarek wart dzisiejszej ceny.
 - `postep.py`: paski postępu.
-- `uruchom_codziennie.cmd`: start z Harmonogramu zadań Windows. Zadanie „Porownywarka cen zegarkow” (od 19.12.2026) działa codziennie o 12:00, tylko gdy użytkownik jest zalogowany. Ma ustawione: wybudzanie, nadrabianie pominiętego uruchomienia, limit 6 h, bez drugiej kopii naraz. Python: `C:\Users\kacpe\anaconda3\python.exe`. Po błędzie (np. gdy Excel jest otwarty) okno zostaje na godzinę, po sukcesie na 5 minut. 20.12 o 12:00 zadanie nie zostawiło śladu (historia zadań była wyłączona, przyczyna nieznana). Od 20.12 historia zadań jest włączona (dziennik Microsoft-Windows-TaskScheduler/Operational). Próbne uruchomienie z Harmonogramu 20.12 o 13:05 zakończyło się kodem 0 (skrypt pracował 13:05-13:41).
+- `uruchom_codziennie.cmd`: start z Harmonogramu zadań Windows. Zadanie „Porownywarka cen zegarkow” (od 19.12.2026) działa codziennie o 12:00, a od 21.12 także o 16:00 i 20:00 jako zapas (patrz „Tryb gry Avasta”). Uruchamia się tylko, gdy użytkownik jest zalogowany. Ma ustawione: wybudzanie, nadrabianie pominiętego uruchomienia, limit 6 h, bez drugiej kopii naraz. Python: `C:\Users\kacpe\anaconda3\python.exe`. Po błędzie (np. gdy Excel jest otwarty) okno zostaje na godzinę, po sukcesie na 5 minut. 20.12 o 12:00 zadanie nie zostawiło śladu (historia zadań była wyłączona, przyczyna nieznana). Od 20.12 historia zadań jest włączona (dziennik Microsoft-Windows-TaskScheduler/Operational). Próbne uruchomienie z Harmonogramu 20.12 o 13:05 zakończyło się kodem 0 (skrypt pracował 13:05-13:41).
+
+**Tryb gry Avasta i zapasowe godziny (21.12.2026):**
+- 21.12 przebieg o 12:00 się nie odbył. O 10:54:28 tryb Nie przeszkadzać Avasta, który włącza się przy aplikacji pełnoekranowej, wyłączył kilkanaście zadań Harmonogramu, w tym nasze, a włączył je z powrotem dopiero o 12:50.
+- Ślad w historii zadań: zadanie „\AVAST Software\Gaming mode Task Scheduler recovery” zmienione w tej samej sekundzie. Te same wyłączenia były 20.12 od 14:23.
+- Windows nie nadrabia uruchomień pominiętych, gdy zadanie było wyłączone, mimo StartWhenAvailable.
+- Użytkownik odznaczył w Avaście (Ustawienia > Wydajność > Tryb Nie przeszkadzać) opcję „Wstrzymaj aktualizacje Windowsa”. Prawdopodobnie to ona wyłączała zadania.
+- Zapas: zadanie ma wyzwalacze 12:00, 16:00 i 20:00. `uruchom_codziennie.cmd` po udanym przebiegu zapisuje `%date%` w `logi\ostatni_udany.txt`. Kolejne starty tego dnia kończą się od razu z wpisem „dzis byl juz udany przebieg, pomijam” i tylko wysyłają zaległy commit (`:dopchnij`, gdy `origin/main..HEAD` > 0).
 
 **Automatyczny push (od 20.12.2026):**
 - Po przebiegu z kodem 0 `uruchom_codziennie.cmd` (`:wyslij`) robi `git commit -- historia_cen.xlsx` z opisem „Ceny z <data>”. Commituje tylko ten plik, nawet gdy inne zmiany są przygotowane do commita.

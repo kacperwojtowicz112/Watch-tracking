@@ -44,7 +44,7 @@ Każde uruchomienie zostawia ślad w folderze `logi/`:
 
 ### Automatyczne uruchamianie (Windows)
 
-`uruchom_codziennie.cmd` służy do startu z Harmonogramu zadań Windows. Uruchamia skrypt w swoim folderze i dopisuje start oraz kod wyjścia do `logi/przebiegi.txt`. Po udanym przebiegu wysyła `historia_cen.xlsx` na GitHuba, a wynik wysyłki też trafia do logu. Po błędzie zostawia okno otwarte, żeby było widać, co się stało. Ścieżkę do Pythona trzeba dopasować do swojego komputera.
+`uruchom_codziennie.cmd` służy do startu z Harmonogramu zadań Windows. Uruchamia skrypt w swoim folderze i dopisuje start oraz kod wyjścia do `logi/przebiegi.txt`. Po udanym przebiegu wysyła `historia_cen.xlsx` na GitHuba, a wynik wysyłki też trafia do logu. Zadanie może startować kilka razy dziennie (np. 12:00, 16:00, 20:00): po udanym przebiegu data trafia do `logi/ostatni_udany.txt` i kolejne starty tego dnia od razu się kończą. Po błędzie zostawia okno otwarte, żeby było widać, co się stało. Ścieżkę do Pythona trzeba dopasować do swojego komputera.
 
 ## Aplikacja z filtrami (Streamlit)
 
