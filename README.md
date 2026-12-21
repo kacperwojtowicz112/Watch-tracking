@@ -70,6 +70,7 @@ Co można zrobić:
 
 - **Filtrować zegarki:** wyszukiwanie tekstem, marka, styl, rodzaj mechanizmu, opinia skryptu, werdykt, najtańszy sklep, a także zakres ceny dziś i ceny regularnej, średnica, minimalna ocena i obniżka. Można też pokazać tylko dostępne albo tylko śledzone.
 - **Zegarki:** tabela z klikalnymi linkami do ofert, sortowaniem i eksportem do CSV.
+- **Zmiany od wczoraj:** co potaniało, podrożało, pojawiło się w sprzedaży albo zniknęło w ostatnim przebiegu, w porównaniu ze stanem z poprzedniego dnia. Pokazuje osobno najniższe ceny modeli i każdą zmienioną ofertę. Zmiany ceny wynikające tylko z kursu euro, korony czy dolara są domyślnie ukryte. Sklep, którego nie udało się sprawdzić, nie daje fałszywych zmian.
 - **Szczegóły modelu:** warianty z ceną w każdym sklepie, wykres historii cen według sklepów i lista odczytów.
 - **Wszystkie warianty, Sklepy:** tabele z własnymi filtrami.
 

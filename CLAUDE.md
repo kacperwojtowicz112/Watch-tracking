@@ -60,6 +60,7 @@ Model to rodzina, np. „Tissot PRX 40 Powermatic 80”, a nie jeden numer katal
 - Sprzedaje go też zegarki.pl.
 - PSR 74 (H52304130, H52314130, mniejszy) to osobny model i nie został dodany.
 - Kopia sprzed zmiany: scratchpad `diag\historia_przed_PSR.xlsx`.
+- 21.12.2026: Ocena 3 i werdykt „Warto dla stylu” (ikoniczny design, ale 4000 zł za kwarc). Kaliber H-10e potwierdzony na hamiltonwatch.com.
 
 Śledzone są też całe rodziny Orient Bambino i Citizen Tsuyosa NJ0150 (dawni kandydaci, teraz na liście użytkownika).
 
@@ -125,7 +126,13 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 - `aplikacja/app.py` tylko czyta historia_cen.xlsx z folderu głównego przez openpyxl (`st.cache_data`, kluczem jest chwila zmiany pliku).
 - Aplikacja leży w osobnym folderze z własnym `aplikacja/requirements.txt` (wersje przypięte: streamlit 1.68.0, pandas 3.1.2, openpyxl 3.1.5), bo Streamlit Community Cloud szuka listy bibliotek najpierw obok pliku aplikacji. Główny `requirements.txt` jest dla skryptu.
 - Publikacja online robi użytkownik: share.streamlit.io, repo Watch-tracking, gałąź main, plik `aplikacja/app.py`. Repozytorium jest publiczne (`git ls-remote` działa bez logowania), więc aplikacja też będzie publiczna. Dane online zmieniają się po pushu historia_cen.xlsx.
-- Zakładki: Zegarki, Szczegóły modelu (warianty, wykres historii z Historia: okres Od-Do jako dwa punkty), Wszystkie warianty, Sklepy.
+- Zakładki: Zegarki, Zmiany od wczoraj, Szczegóły modelu (warianty, wykres historii z Historia: okres Od-Do jako dwa punkty), Wszystkie warianty, Sklepy.
+- Zmiany od wczoraj (od 21.12.2026), funkcja `zmiany_od_wczoraj`:
+  - Oferta to para wariant + sklep + link. Ten sam wariant bywa w sklepie pod kilkoma linkami w różnych cenach (np. Nomos pasek i bransoleta), więc sama para wariant + sklep dawała złe minimum.
+  - Stan „przed” to ostatni okres oferty zaczęty przed północą dnia ostatniego sprawdzenia, a „teraz” to jej ostatni okres w ogóle.
+  - Wiersze z Dostępność „błąd” są pomijane. Liczą się tylko „dostępny” i „nie podano”.
+  - Zmiana z tą samą kwotą w walucie (z Uwag „cena X EUR”) to „tylko kurs waluty”, domyślnie ukryta. Dla modelu wystarczy ten sam sklep.
+  - Sprawdzone 21.12: najniższa cena „teraz” zgadza się z kolumną Najniższa cena teraz w Zegarkach dla wszystkich 119 modeli.
 - Na komputerze uruchamia ją `aplikacja.cmd`: tworzy `.venv` z `aplikacja/requirements.txt` i startuje `streamlit run aplikacja/app.py`.
 - Osobne środowisko jest potrzebne, bo w Anacondzie pyarrow, numexpr i bottleneck są zbudowane pod NumPy 1.x, a zainstalowany jest NumPy 2.4. Przez to `st.dataframe` się wysypuje.
 - W `.venv` 20.12: streamlit 1.68, pandas 3.1, pyarrow 26.

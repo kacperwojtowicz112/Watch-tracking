@@ -126,6 +126,84 @@ def wczytaj(chwila_zmiany):
     return z, w, sklepy, historia
 
 
+KUPNA = {"dostępny", "nie podano"}      # oferty, które da się kupić (BRAK i "link nieaktualny" się nie liczą)
+WALUTA = re.compile(r"cena ([\d\s.,]+?) ([A-Z]{3})\b")
+
+
+def kwota_w_walucie(uwagi):
+    """('1050.00', 'EUR') z uwag typu 'cena 1 050.00 EUR  kurs ...'; None dla cen w złotych."""
+    trafienie = WALUTA.search(str(uwagi or ""))
+    return (re.sub(r"\s", "", trafienie[1]), trafienie[2]) if trafienie else None
+
+
+def zmiana_ceny(teraz, wtedy, uwagi_teraz, uwagi_wtedy, jest_przed, nowa, znowu, zniknela):
+    """Rodzaj zmiany między dwoma stanami (ceny kupna: liczba albo NaN, gdy nie da się kupić)."""
+    if pd.notna(teraz) and pd.notna(wtedy):
+        if teraz == wtedy:
+            return None
+        waluta = kwota_w_walucie(uwagi_teraz)
+        if waluta and waluta == kwota_w_walucie(uwagi_wtedy):
+            return "tylko kurs waluty"
+        return "taniej" if teraz < wtedy else "drożej"
+    if pd.notna(teraz):
+        return znowu if jest_przed else nowa
+    if pd.notna(wtedy):
+        return zniknela
+    return None
+
+
+@st.cache_data(show_spinner=False)
+def zmiany_od_wczoraj(chwila_zmiany, _historia, _warianty):
+    """Stan z ostatniego dnia sprawdzeń porównany ze stanem sprzed tego dnia.
+
+    Wiersz historii to okres stałej ceny oferty (wariant, sklep, link) od Od do Do. Stan "przed" oferty to jej ostatni
+    okres zaczęty przed północą dnia ostatniego sprawdzenia, stan "teraz" - jej ostatni okres w ogóle. Oferta, której dziś
+    nie sprawdzono (np. sklep zablokował skrypt), ma oba stany te same, więc nie pokazuje fałszywej zmiany.
+    Błędy pobierania pomijamy: nie mówią nic o cenie. Tabele bez podkreślnika w nazwie nie są haszowane:
+    pamięć podręczną odświeża chwila_zmiany (czas zapisu pliku).
+    """
+    historia, warianty = _historia, _warianty
+    if historia.empty:
+        return None
+    h = historia[historia["Od"].notna() & historia["Model"].notna() & historia["Sklep"].notna()
+                 & ~historia["Dostępność"].astype(str).str.lower().eq("błąd")].copy()
+    if h.empty:
+        return None
+    h["Do"] = h["Do"].fillna(h["Od"])
+    ostatnie = h["Do"].max()
+    dzien = ostatnie.normalize()
+    h["kupna"] = h["Cena"].where(h["Dostępność"].astype(str).str.lower().isin(KUPNA))
+    h["Rodzina"] = h["Model"].map(dict(zip(warianty["Model"].astype(str), warianty["Rodzina"])))
+    h = h.sort_values(["Od", "Do"], kind="stable")
+    klucz = ["Model", "Sklep", "Link"]     # jeden wariant bywa w sklepie pod kilkoma linkami (np. pasek i bransoleta)
+    teraz = h.groupby(klucz, dropna=False).tail(1)
+    przed = h[h["Od"] < dzien].groupby(klucz, dropna=False).tail(1)
+
+    # oferty: pary, których stan zaczął się w dniu ostatniego sprawdzenia
+    o = teraz[teraz["Od"] >= dzien].merge(
+        przed[klucz + ["Od", "kupna", "Uwagi"]], on=klucz, how="left", suffixes=("", " przed"))
+    o["Zmiana"] = [zmiana_ceny(a, b, ua, ub, pd.notna(od), "nowa oferta", "znowu dostępna", "niedostępna")
+                   for a, b, ua, ub, od in zip(o["kupna"], o["kupna przed"], o["Uwagi"], o["Uwagi przed"], o["Od przed"])]
+    o = o[o["Zmiana"].notna()].rename(columns={"kupna przed": "Było", "kupna": "Jest"})
+    o["Różnica"] = o["Jest"] - o["Było"]
+    o["Różnica %"] = o["Różnica"] / o["Było"] * 100
+
+    # modele: najniższa cena kupna w rodzinie przed i teraz
+    def najtansze(stan):
+        stan = stan[stan["kupna"].notna() & stan["Rodzina"].notna()]
+        return stan.loc[stan.groupby("Rodzina")["kupna"].idxmin(), ["Rodzina", "Model", "Sklep", "kupna", "Uwagi", "Link"]]
+
+    m = najtansze(teraz).merge(najtansze(przed), on="Rodzina", how="outer", suffixes=("", " przed"))
+    ta_sama = m["Sklep"] == m["Sklep przed"]    # ten sam sklep i ta sama kwota w walucie = zmienił się tylko kurs
+    m["Zmiana"] = [zmiana_ceny(a, b, ua if ts else None, ub if ts else None, False,
+                               "pojawił się w sprzedaży", "pojawił się w sprzedaży", "zniknął ze sprzedaży")
+                   for a, b, ua, ub, ts in zip(m["kupna"], m["kupna przed"], m["Uwagi"], m["Uwagi przed"], ta_sama)]
+    m = m[m["Zmiana"].notna()].rename(columns={"kupna przed": "Było", "kupna": "Jest"})
+    m["Różnica"] = m["Jest"] - m["Było"]
+    m["Różnica %"] = m["Różnica"] / m["Było"] * 100
+    return {"ostatnie": ostatnie, "poprzednie": h.loc[h["Do"] < dzien, "Do"].max(), "modele": m, "oferty": o}
+
+
 def wybor(etykieta, wartosci, klucz):
     opcje = sorted({str(v) for v in wartosci if v is not None and str(v).strip() and str(v) != "nan"})
     return st.multiselect(etykieta, opcje, key=klucz, placeholder="wszystkie")
@@ -221,7 +299,8 @@ k2.metric("Z ofertą teraz", len(z_cena))
 k3.metric("Najtańszy", f"{z_cena.min():,.0f} zł".replace(",", " ") if len(z_cena) else "–")
 k4.metric("SUPER / TAK", f"{(wynik['Opinia'] == 'SUPER').sum()} / {(wynik['Opinia'] == 'TAK').sum()}")
 
-zakladka_z, zakladka_m, zakladka_w, zakladka_s = st.tabs(["Zegarki", "Szczegóły modelu", "Wszystkie warianty", "Sklepy"])
+zakladka_z, zakladka_zm, zakladka_m, zakladka_w, zakladka_s = st.tabs(
+    ["Zegarki", "Zmiany od wczoraj", "Szczegóły modelu", "Wszystkie warianty", "Sklepy"])
 
 
 # --- zakładka: zegarki ------------------------------------------------------------
@@ -251,6 +330,75 @@ with zakladka_z:
         })
     st.download_button("Pobierz wynik jako CSV", wynik[kolumny].to_csv(index=False, sep=";").encode("utf-8-sig"),
                        "zegarki_filtr.csv", "text/csv")
+
+
+# --- zakładka: zmiany od wczoraj ----------------------------------------------------------
+
+FORMAT_ROZNICA = st.column_config.NumberColumn("Różnica", format="%+.0f zł")
+FORMAT_ROZNICA_PROC = st.column_config.NumberColumn("Różnica %", format="%+.1f%%")
+KOLEJNOSC_ZMIAN = {"taniej": 0, "pojawił się w sprzedaży": 1, "nowa oferta": 1, "znowu dostępna": 1, "drożej": 2,
+                   "zniknął ze sprzedaży": 3, "niedostępna": 3, "tylko kurs waluty": 4}
+
+with zakladka_zm:
+    zmiany = zmiany_od_wczoraj(PLIK.stat().st_mtime, historia, warianty)
+    if zmiany is None:
+        st.info("Brak historii cen do porównania.")
+    else:
+        st.caption(f"Ostatnie sprawdzenie: {zmiany['ostatnie']:%d.%m.%Y %H:%M}. Porównanie ze stanem sprzed tego dnia"
+                   + (f" (poprzednie sprawdzenie: {zmiany['poprzednie']:%d.%m.%Y %H:%M})" if pd.notna(zmiany["poprzednie"]) else "")
+                   + ". Sklepy, których dziś nie udało się sprawdzić, liczą się z ostatnią znaną ceną, więc nie dają "
+                     "fałszywych zmian.")
+        u1, u2 = st.columns(2)
+        wg_filtrow = u1.checkbox("Tylko modele z filtrów po lewej", key="zm_filtry")
+        z_kursem = u2.checkbox("Pokaż zmiany wynikające tylko z kursu walut", key="zm_kurs",
+                               help="Ceny ze sklepów zagranicznych przeliczamy po dziennym kursie NBP, więc "
+                                    "zmieniają się o grosze, choć sklep ceny nie ruszył.")
+
+        def przytnij(tabela):
+            if wg_filtrow:
+                tabela = tabela[tabela["Rodzina"].isin(set(wynik["Rodzina"]))]
+            if not z_kursem:
+                tabela = tabela[tabela["Zmiana"] != "tylko kurs waluty"]
+            return tabela.assign(_k=tabela["Zmiana"].map(KOLEJNOSC_ZMIAN)).sort_values(
+                ["_k", "Różnica %", "Rodzina"], na_position="last").drop(columns="_k")
+
+        modele_zm, oferty_zm = przytnij(zmiany["modele"]), przytnij(zmiany["oferty"])
+        policz = modele_zm["Zmiana"].value_counts()
+        z1, z2, z3, z4 = st.columns(4)
+        z1.metric("Modele taniej", int(policz.get("taniej", 0)))
+        z2.metric("Modele drożej", int(policz.get("drożej", 0)))
+        z3.metric("Pojawiły się w sprzedaży", int(policz.get("pojawił się w sprzedaży", 0)))
+        z4.metric("Zniknęły ze sprzedaży", int(policz.get("zniknął ze sprzedaży", 0)))
+
+        st.subheader("Modele: zmiana najniższej ceny")
+        if modele_zm.empty:
+            st.info("Najniższe ceny modeli się nie zmieniły.")
+        else:
+            st.dataframe(
+                modele_zm[["Zmiana", "Rodzina", "Było", "Jest", "Różnica", "Różnica %", "Sklep", "Link", "Model",
+                           "Sklep przed"]],
+                hide_index=True, width="stretch",
+                column_config={"Rodzina": "Model", "Było": FORMAT_ZL, "Jest": FORMAT_ZL, "Różnica": FORMAT_ROZNICA,
+                               "Różnica %": FORMAT_ROZNICA_PROC, "Sklep": "Najtańszy sklep teraz",
+                               "Link": st.column_config.LinkColumn(display_text="otwórz"),
+                               "Model": "Najtańszy wariant", "Sklep przed": "Najtańszy sklep wcześniej"})
+
+        st.subheader("Wszystkie zmiany ofert (wariant w sklepie)")
+        if oferty_zm.empty:
+            st.info("Żadna oferta się nie zmieniła.")
+        else:
+            rodzaje = st.multiselect("Rodzaj zmiany", sorted(oferty_zm["Zmiana"].unique(), key=KOLEJNOSC_ZMIAN.get),
+                                     placeholder="wszystkie", key="zm_rodzaje")
+            if rodzaje:
+                oferty_zm = oferty_zm[oferty_zm["Zmiana"].isin(rodzaje)]
+            st.caption(f"{len(oferty_zm)} zmian")
+            st.dataframe(
+                oferty_zm[["Zmiana", "Rodzina", "Model", "Nazwa", "Sklep", "Było", "Jest", "Różnica", "Różnica %",
+                           "Dostępność", "Link"]],
+                hide_index=True, width="stretch", height=500,
+                column_config={"Rodzina": "Model", "Model": "Numer", "Było": FORMAT_ZL, "Jest": FORMAT_ZL,
+                               "Różnica": FORMAT_ROZNICA, "Różnica %": FORMAT_ROZNICA_PROC,
+                               "Link": st.column_config.LinkColumn(display_text="otwórz")})
 
 
 # --- zakładka: szczegóły modelu -----------------------------------------------------------
