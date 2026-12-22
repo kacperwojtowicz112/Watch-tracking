@@ -341,6 +341,7 @@ def sprawdz_strony(ceny, sklep, klucze, slugi, koniec, z_mapy=True):
             break
         POSTEP.krok(nazwa)
         cena, stan, uwagi = None, BLAD, ""
+        poprzedni = klucz           # wariant, którego stroną był ten link przy poprzednim odczycie
         try:
             if not pobieracz.robots(link).wolno(link):
                 continue
@@ -357,11 +358,19 @@ def sprawdz_strony(ceny, sklep, klucze, slugi, koniec, z_mapy=True):
                     if klucz:
                         cena, stan, uwagi = odczytaj_strone(
                             odp.content, klucze.numer_w_adresie(klucze.glowny[klucz], link), odp.url)
-                if klucz not in klucze:         # strona innego zegarka albo bez numeru: cena niepotrzebna
+                if klucz not in klucze and poprzedni in klucze:
+                    # Strona wariantu z listy nie ma już jego numeru (np. zegarek zdjęty ze sprzedaży). Zapis pod
+                    # starym numerem: Historia dostaje wiersz, a stara cena przestaje się liczyć. Bez tego oferta
+                    # znikała po cichu - Excel jej nie liczył, a Historia pamiętała ją jako dostępną
+                    # (22.12.2026: wkruk.pl, Seiko SNE575P1 za 2090 zł).
+                    stan, klucz = NIEAKTUALNY, poprzedni
+                    uwagi = (f"na stronie jest teraz inny zegarek ({numery[0][0]})" if numery
+                             else "na stronie nie ma już numeru modelu") + " - sprawdź ręcznie"
+                elif klucz not in klucze:       # strona innego zegarka albo bez numeru: cena niepotrzebna
                     ceny.zapisz([{"link": link, "sklep": nazwa, "klucz": klucz, "cena": None, "stan": NIEZNANA,
                                   "kiedy": time.time()}])
                     continue
-                if numery:
+                elif numery:
                     cena, stan, uwagi = odczytaj_strone(odp.content, "", odp.url)
             else:
                 cena, stan, uwagi = odczytaj_strone(odp.content, klucze.numer_w_adresie(klucze.glowny[klucz], link), odp.url)
