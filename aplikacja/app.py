@@ -204,6 +204,28 @@ def zmiany_od_wczoraj(chwila_zmiany, _historia, _warianty):
     return {"ostatnie": ostatnie, "poprzednie": h.loc[h["Do"] < dzien, "Do"].max(), "modele": m, "oferty": o}
 
 
+@st.cache_data(show_spinner=False)
+def wczesniejsze_ceny(chwila_zmiany, _historia, _warianty):
+    """Najniższa cena kupna przed dniem ostatniego sprawdzenia - dla modelu (klucz Rodzina) i wariantu (klucz Model):
+    tabela z kolumną "Wcześniej najniżej". Pod kluczem Link: najwyższa cena kupna, jaką miała każda oferta
+    (dzięki temu "bywał droższy" nie bierze się z tego, że w pierwszych dniach sprawdzano mniej sklepów)."""
+    if _historia.empty:
+        return None
+    h = _historia[_historia["Od"].notna() & _historia["Cena"].notna() & _historia["Model"].notna()
+                  & _historia["Dostępność"].astype(str).str.lower().isin(KUPNA)].copy()
+    if h.empty:
+        return None
+    h["Do"] = h["Do"].fillna(h["Od"])
+    dzis = h["Do"].max().normalize()
+    h["Rodzina"] = h["Model"].map(dict(zip(_warianty["Model"].astype(str), _warianty["Rodzina"])))
+    najdrozej = h.loc[h.groupby("Link")["Cena"].idxmax()].set_index("Link")
+    wynik = {"Link": pd.DataFrame({"Ta oferta wcześniej": najdrozej["Cena"], "Kiedy droższa": najdrozej["Od"].dt.normalize()})}
+    przed = h[h["Od"] < dzis]           # okresy zaczęte przed tym dniem: te ceny były już wcześniej
+    for klucz in ("Rodzina", "Model"):
+        wynik[klucz] = przed.dropna(subset=[klucz]).groupby(klucz)["Cena"].min().rename("Wcześniej najniżej").to_frame()
+    return wynik
+
+
 def wybor(etykieta, wartosci, klucz):
     opcje = sorted({str(v) for v in wartosci if v is not None and str(v).strip() and str(v) != "nan"})
     return st.multiselect(etykieta, opcje, key=klucz, placeholder="wszystkie")
@@ -299,8 +321,8 @@ k2.metric("Z ofertą teraz", len(z_cena))
 k3.metric("Najtańszy", f"{z_cena.min():,.0f} zł".replace(",", " ") if len(z_cena) else "–")
 k4.metric("SUPER / TAK", f"{(wynik['Opinia'] == 'SUPER').sum()} / {(wynik['Opinia'] == 'TAK').sum()}")
 
-zakladka_z, zakladka_zm, zakladka_m, zakladka_w, zakladka_s = st.tabs(
-    ["Zegarki", "Zmiany od wczoraj", "Szczegóły modelu", "Wszystkie warianty", "Sklepy"])
+zakladka_z, zakladka_zm, zakladka_n, zakladka_m, zakladka_w, zakladka_s = st.tabs(
+    ["Zegarki", "Zmiany od wczoraj", "Najniżej w historii", "Szczegóły modelu", "Wszystkie warianty", "Sklepy"])
 
 
 # --- zakładka: zegarki ------------------------------------------------------------
@@ -399,6 +421,86 @@ with zakladka_zm:
                 column_config={"Rodzina": "Model", "Model": "Numer", "Było": FORMAT_ZL, "Jest": FORMAT_ZL,
                                "Różnica": FORMAT_ROZNICA, "Różnica %": FORMAT_ROZNICA_PROC,
                                "Link": st.column_config.LinkColumn(display_text="otwórz")})
+
+
+# --- zakładka: najniżej w historii --------------------------------------------------------
+
+PROG_TANIEJ = 1.0       # %: mniejsze różnice to zwykle tylko kurs walut w sklepach zagranicznych
+
+
+def najnizej_w_historii(tabela, klucz, wczesniej, tylko_tansze):
+    """Wiersze, w których dzisiejsza najniższa cena jest równa najniższej w historii (tolerancja 0,5 zł).
+    wczesniej: wynik wczesniejsze_ceny. Rekord: "nowe minimum" (taniej niż kiedykolwiek przed dniem ostatniego
+    sprawdzenia), "równe minimum" albo "pierwsza cena". tylko_tansze: nowe minima i oferty, które same były
+    wcześniej droższe o co najmniej PROG_TANIEJ %."""
+    t = (tabela.merge(wczesniej[klucz], left_on=klucz, right_index=True, how="left")
+         .merge(wczesniej["Link"], left_on="Link", right_index=True, how="left"))
+    teraz = pd.to_numeric(t["Najniższa cena teraz"], errors="coerce")
+    minimum = pd.to_numeric(t["Najniższa cena w historii"], errors="coerce")
+    maska = teraz.notna() & minimum.notna() & (teraz <= minimum + 0.5)
+    wszystkie = int(maska.sum())
+    t["Spadek"] = (1 - teraz / pd.to_numeric(t["Ta oferta wcześniej"], errors="coerce")) * 100
+    t["Rekord"] = ["pierwsza cena" if pd.isna(dawniej) else
+                   "nowe minimum" if cena < dawniej * (1 - PROG_TANIEJ / 100) else "równe minimum"
+                   for cena, dawniej in zip(teraz, t["Wcześniej najniżej"])]
+    if tylko_tansze:
+        maska &= (t["Spadek"] >= PROG_TANIEJ) | t["Rekord"].eq("nowe minimum")
+    t["_k"] = t["Rekord"].map({"nowe minimum": 0, "równe minimum": 1, "pierwsza cena": 2})
+    return (t[maska].sort_values(["_k", "Spadek", "Najniższa cena teraz"], ascending=[True, False, True],
+                                 na_position="last").drop(columns="_k"), wszystkie)
+
+
+KOLUMNY_REKORDU = {"Najniższa cena teraz": FORMAT_ZL, "Cena regularna": FORMAT_ZL,
+                   "Ta oferta wcześniej": st.column_config.NumberColumn(
+                       "Ta oferta wcześniej", format="%.0f zł",
+                       help="Najwyższa cena, jaką miała dzisiejsza najtańsza oferta (ten sam sklep i link)"),
+                   "Wcześniej najniżej": st.column_config.NumberColumn(
+                       "Wcześniej najmniej", format="%.0f zł",
+                       help="Najniższa cena w dowolnym sklepie przed dniem ostatniego sprawdzenia"),
+                   "Kiedy droższa": st.column_config.DateColumn(
+                       format="DD.MM.YYYY", help="Pierwszy dzień ceny z kolumny „Ta oferta wcześniej”"),
+                   "Spadek": st.column_config.NumberColumn("Spadek", format="%.1f%%",
+                                                           help="O ile dzisiejsza najtańsza oferta była wcześniej droższa"),
+                   "Taniej niż regularnie": st.column_config.NumberColumn("Taniej niż reg.", format="%.0f%%"),
+                   "Link": st.column_config.LinkColumn(display_text="otwórz")}
+
+with zakladka_n:
+    wczesniej = wczesniejsze_ceny(PLIK.stat().st_mtime, historia, warianty)
+    if wczesniej is None:
+        st.info("Brak historii cen.")
+    else:
+        poczatek = historia["Od"].min()
+        st.caption(f"Modele, których dzisiejsza najniższa cena jest najniższą, jaką skrypt zanotował od {poczatek:%d.%m.%Y}. "
+                   "Lista uwzględnia filtry z panelu po lewej. „Rekord”: nowe minimum (taniej niż kiedykolwiek "
+                   "wcześniej) albo równe minimum (tyle już kosztował). „Spadek”: o ile dzisiejsza najtańsza oferta "
+                   "była wcześniej droższa w tym samym sklepie.")
+        tylko_tansze = st.checkbox(
+            "Tylko nowe minima i oferty, które potaniały", value=True, key="naj_tansze",
+            help=f"Wiele zegarków od początku sprawdzania kosztuje tyle samo - wtedy dzisiejsza cena też jest "
+                 f"„najniższa w historii”, choć nic nie potaniało. Liczy się obniżka co najmniej {PROG_TANIEJ:.0f}% "
+                 "(mniejsze to zwykle tylko kurs walut). Odznacz, żeby zobaczyć wszystkie.")
+        rekordy, wszystkie_rekordy = najnizej_w_historii(wynik, "Rodzina", wczesniej, tylko_tansze)
+        st.caption(f"{wszystkie_rekordy} modeli po filtrach ma dziś cenę równą najniższej w historii"
+                   + (f"; {len(rekordy)} z nich to nowe minimum albo oferta, która potaniała." if tylko_tansze else "."))
+        if rekordy.empty:
+            st.info("Żaden model nie spełnia warunków.")
+        else:
+            st.dataframe(
+                rekordy[["Marka", "Model", "Najniższa cena teraz", "Rekord", "Spadek", "Ta oferta wcześniej",
+                         "Kiedy droższa", "Wcześniej najniżej", "Cena regularna", "Taniej niż regularnie", "Opinia", "Sklep",
+                         "Dostępność", "Link", "Wariant (numer)"]],
+                hide_index=True, width="stretch", column_config=KOLUMNY_REKORDU)
+
+        with st.expander("Warianty w najniższej cenie w historii"):
+            w_rek, w_wszystkie = najnizej_w_historii(warianty[warianty["Rodzina"].isin(set(wynik["Rodzina"]))],
+                                                     "Model", wczesniej, tylko_tansze)
+            st.caption(f"{len(w_rek)} wariantów" + (f" (z ceną równą najniższej w historii: {w_wszystkie})" if tylko_tansze else ""))
+            st.dataframe(
+                w_rek[["Rodzina", "Model", "Nazwa", "Najniższa cena teraz", "Rekord", "Spadek", "Ta oferta wcześniej",
+                       "Kiedy droższa",
+                       "Najtańszy sklep", "Dostępność", "Link", "Cena regularna"]],
+                hide_index=True, width="stretch",
+                column_config={"Rodzina": "Model", "Model": "Numer", **KOLUMNY_REKORDU})
 
 
 # --- zakładka: szczegóły modelu -----------------------------------------------------------

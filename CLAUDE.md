@@ -100,7 +100,7 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 
 - `porownaj_zegarki.py`: start, etap 1 (śledzone: każdy wariant w każdym sklepie, sklepy równolegle), odczyt cen ze stron, `Szukacz` (mapy stron, wyszukiwarki), `Robots`, `Pobieracz`, kursy walut.
 - `ceny_bazy.py`: etap 2 (wszystkie warianty), `ceny.db`, zapis Excela, `Klucze` (numery i Inne numery wariantów), `klucz_z_adresu`.
-- `baza_zegarkow.py`: listy kategorii zegarownia.pl i zegaris.pl (`LISTY`, pamięć stron w `strony_sklepow/` na 12 h) oraz zasady numerów (`klucz_modelu`). Od 19.12.2026 nie uruchamia się go osobno: czytniki pięciu innych sklepów i odczyt szkła, wodoszczelności i średnicy usunięte.
+- `baza_zegarkow.py`: listy kategorii zegarownia.pl, zegaris.pl i happytime.com.pl (`LISTY`, pamięć stron w `strony_sklepow/` na 12 h) oraz zasady numerów (`klucz_modelu`). Od 19.12.2026 nie uruchamia się go osobno: czytniki pięciu innych sklepów i odczyt szkła, wodoszczelności i średnicy usunięte.
 - `opinie.py`: opinia, czy zegarek wart dzisiejszej ceny.
 - `postep.py`: paski postępu.
 - `uruchom_codziennie.cmd`: start z Harmonogramu zadań Windows. Zadanie „Porownywarka cen zegarkow” (od 19.12.2026) działa codziennie o 12:00, a od 21.12 także o 16:00 i 20:00 jako zapas (patrz „Tryb gry Avasta”). Uruchamia się tylko, gdy użytkownik jest zalogowany. Ma ustawione: wybudzanie, nadrabianie pominiętego uruchomienia, limit 6 h, bez drugiej kopii naraz. Python: `C:\Users\kacpe\anaconda3\python.exe`. Po błędzie (np. gdy Excel jest otwarty) okno zostaje na godzinę, po sukcesie na 5 minut. 20.12 o 12:00 zadanie nie zostawiło śladu (historia zadań była wyłączona, przyczyna nieznana). Od 20.12 historia zadań jest włączona (dziennik Microsoft-Windows-TaskScheduler/Operational). Próbne uruchomienie z Harmonogramu 20.12 o 13:05 zakończyło się kodem 0 (skrypt pracował 13:05-13:41).
@@ -126,7 +126,14 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 - `aplikacja/app.py` tylko czyta historia_cen.xlsx z folderu głównego przez openpyxl (`st.cache_data`, kluczem jest chwila zmiany pliku).
 - Aplikacja leży w osobnym folderze z własnym `aplikacja/requirements.txt` (wersje przypięte: streamlit 1.68.0, pandas 3.1.2, openpyxl 3.1.5), bo Streamlit Community Cloud szuka listy bibliotek najpierw obok pliku aplikacji. Główny `requirements.txt` jest dla skryptu.
 - Publikacja online robi użytkownik: share.streamlit.io, repo Watch-tracking, gałąź main, plik `aplikacja/app.py`. Repozytorium jest publiczne (`git ls-remote` działa bez logowania), więc aplikacja też będzie publiczna. Dane online zmieniają się po pushu historia_cen.xlsx.
-- Zakładki: Zegarki, Zmiany od wczoraj, Szczegóły modelu (warianty, wykres historii z Historia: okres Od-Do jako dwa punkty), Wszystkie warianty, Sklepy.
+- Najniżej w historii (od 22.12.2026), funkcje `wczesniejsze_ceny` i `najnizej_w_historii`:
+  - Model trafia tu, gdy Najniższa cena teraz ≤ Najniższa cena w historii + 0,5 zł (kolumny z arkusza Zegarki; dla wariantów z Warianty).
+  - Rekord: „nowe minimum”, gdy cena jest o co najmniej `PROG_TANIEJ` (1%) niższa od najniższej ceny z okresów zaczętych przed dniem ostatniego sprawdzenia; inaczej „równe minimum”. Bez wcześniejszych cen: „pierwsza cena”.
+  - Domyślny filtr: nowe minima i oferty, które same (ten sam link) kosztowały wcześniej co najmniej 1% więcej (kolumny „Ta oferta wcześniej”, „Kiedy droższa”).
+  - Odrzucone podejścia: „% średniej” z Zegarki porównuje najtańszy wariant ze średnią wszystkich wariantów (Balticus Stardust wychodził 33% „poniżej średniej”, choć nie potaniał); dzienne minimum modelu zawyżały pierwsze dni, gdy sprawdzano mniej sklepów.
+  - 22.12 wszystkie modele z obniżką brały się z dnia 18.12 w zegarek.net (patrz Sklepy).
+- Znana niezgodność (22.12): strona wkruk.pl z Seiko SNE575P1 (2090 zł) przestała podawać numer. `sprawdz_strony` zapisuje wtedy ofertę z kluczem "" i bez ceny, bez wiersza w Historii. Excel liczy dobrze (2500 zł), ale Historia, a za nią „Zmiany od wczoraj”, pamięta 2090 zł jako ostatnią cenę. Poprawka do decyzji użytkownika: zapisywać taką stronę jako „link nieaktualny” ze starym kluczem.
+- Zakładki: Zegarki, Zmiany od wczoraj, Najniżej w historii, Szczegóły modelu (warianty, wykres historii z Historia: okres Od-Do jako dwa punkty), Wszystkie warianty, Sklepy.
 - Zmiany od wczoraj (od 21.12.2026), funkcja `zmiany_od_wczoraj`:
   - Oferta to para wariant + sklep + link. Ten sam wariant bywa w sklepie pod kilkoma linkami w różnych cenach (np. Nomos pasek i bransoleta), więc sama para wariant + sklep dawała złe minimum.
   - Stan „przed” to ostatni okres oferty zaczęty przed północą dnia ostatniego sprawdzenia, a „teraz” to jej ostatni okres w ogóle.
@@ -141,11 +148,18 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 
 **Etap 1:** warianty rodzin z Śledzony = „tak”. Linki z Historii i `ceny.db`, a gdy ich brak, szukanie w mapie strony: najpierw po numerze, potem po Inne numery. Adres musi wskazywać ten wariant tak samo jak w etapie 2: numer jako całe słowa adresu, wygrywa najdłuższy pasujący numer z listy, krótki numer tylko z nazwą producenta w adresie lub domenie. Bez tego Sinn 556 I łapał stronę 556 I B, a numer Nomosa 739 adresy innych zegarków.
 
-**Etap 2:** zegarownia.pl i zegaris.pl nie mają mapy strony, więc skrypt czyta ich listy kategorii; reszta sklepów ze stron produktów z mapy.
+**Etap 2:** zegarownia.pl, zegaris.pl i happytime.com.pl nie mają (aktualnej) mapy strony, więc skrypt czyta ich listy kategorii; reszta sklepów ze stron produktów z mapy.
 - Z list zapisywane są tylko warianty z listy. Od 19.12.2026 wcześniej trafiało tam ok. 17,7 tys. zegarków zegarowni na przebieg, a `ceny.db` puchła.
 - zegarownia.pl: cena i dostępność z list.
 - zegaris.pl (`LISTY_TYLKO_LINKI`): z list tylko linki (`Ceny.dodaj_strony`), a cena i dostępność ze strony produktu, jak w sklepach z mapą (`sprawdz_strony(..., z_mapy=False)`, uruchamiane po odczycie list).
 - Powód zmiany dla zegaris.pl: lista nie podaje dostępności. 19.12 sześć z siedmiu najtańszych ofert z tych list było na stronie wyprzedanych, a strona Bambino RA-AC0P04Y10B za 864 zł przekierowywała na listę Seiko. Kolejka (`ODSTEP`): niesprawdzone, potem od najstarszej ceny; ponownie po 20 h, niedostępne i błędy po 7 dniach, nieaktualne po 30. W sklepach „na stronie” skrypt raz czyta każdą stronę zegarka marek z listy (w sklepach z wieloma markami filtr po nazwie marki w adresie) i zapamiętuje numer; strony innych zegarków sprawdza ponownie po 30 dniach.
+
+**happytime.com.pl (od 22.12.2026):** PrestaShop za Cloudflare, robots.txt pozwala na listy i strony produktów, zabrania wyszukiwarki (`/*pl/szukaj`, `controller=search`).
+- Mapa strony (`1_index_sitemap.xml` → `1_pl_0_sitemap.xml`, adresy w CDATA) jest z 2020 r.: 5333 adresy, linki prowadzą na stronę główną. Dlatego sklep jest w `LISTY_ZAMIAST_STRON`, jak zegarownia.pl.
+- Listy: `baza_zegarkow.MARKI_HAPPYTIME` (casio, orient, orient_star, seiko, citizen, timex, doxa, bulova), adres `zegarki_meskie/<marka>?page=N`; 22.12 było to 17 stron, ok. 579 zegarków. Nowa marka: dopisać kategorię do `MARKI_HAPPYTIME`.
+- Czytnik `kafle_happytime`: marka z tytułu „Zegarek CASIO …” (gdy jej brak, z adresu), numer z tytułu (`model_z_tytulu`). Numer w nawiasie, np. „RA-AC0M01S10B (RA-AC0M01S30B)”, to ta sama oferta w innej wersji regionalnej i daje drugi wiersz; w `ceny.db` link jest kluczem, więc zostaje ten numer, który jest w Warianty.
+- Dostępność: wszystkie kafelki mają schema.org `InStock`; nalepka „Produkt dostępny” to wysyłka 24h, bez niej strona produktu mówi „Na zamówienie do 3 dni”. Użytkownik zdecydował: oba liczą się jako „dostępny”.
+- 22.12: 41 wariantów z listy (40 ofert), z czego taniej niż gdzie indziej m.in. CasiOak GA-2100SU-1AER 334 zł, Seiko SRPD51K1 1289 zł. Próba na kopii projektu, potem jednorazowo sam happytime w prawdziwym projekcie (po pełnym przebiegu o 12:00).
 
 **Sklepy „na stronie” (od 20.12.2026):**
 - `numery_ze_strony` bierze sku/mpn także z `offers`, łącznie z AggregateOffer, bo Shopify podaje numer często tylko tam.
@@ -168,11 +182,12 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 
 ## Sklepy
 
-Sprawdzane (27):
+Sprawdzane (28):
 
 | Sklep | Uwagi |
 |---|---|
-| zegarek.net | 1. miejsce Opineo 2026, Ceneo 4,9/5 |
+| zegarek.net | 1. miejsce Opineo 2026, Ceneo 4,9/5. 18.12 wieczorem 92 ze 101 sprawdzonych ofert miało wyższą cenę niż przed i po (np. Orient Star M42 8100 zamiast 6196 zł): jednodniowe zdjęcie promocji albo błąd odczytu; w Historii zostawione, w aplikacji widać to w kolumnie „Kiedy droższa” |
+| happytime.com.pl | od 22.12.2026; HAPPY TIME, Kraków (NIP 6782851866); opinii w sieci brak. Ceny z list kategorii (patrz niżej) |
 | zegarki.pl | od 19.12.2026; mapa strony z numerami (266 wariantów z listy); niezależnych opinii nie znaleziono |
 | zegarownia.pl | Ceneo 4,6/5; bez mapy strony, wyszukiwarka zabroniona, ceny z list |
 | zegarki.zgora.pl | Ceneo 4,9/5 |

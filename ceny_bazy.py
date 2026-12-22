@@ -43,7 +43,7 @@ from postep import POSTEP
 
 PLIK_CEN = FOLDER / "ceny.db"
 NIESPRAWDZONY = "nie sprawdzono"
-LISTY_ZAMIAST_STRON = ("zegarownia.pl", "zegaris.pl")     # bez mapy strony: ceny z list kategorii (baza_zegarkow.LISTY)
+LISTY_ZAMIAST_STRON = ("zegarownia.pl", "zegaris.pl", "happytime.com.pl")     # ceny z list kategorii (baza_zegarkow.LISTY)
 # Listy zegaris.pl nie mówią, czy zegarek jest dostępny: 19.12.2026 sześć z siedmiu najtańszych ofert z tych list
 # było na stronie produktu wyprzedanych, a jednej strony już nie było. Z list bierzemy więc tylko linki,
 # a cenę i dostępność - ze strony produktu (jak w sklepach z mapą strony, co ODSTEP godzin).

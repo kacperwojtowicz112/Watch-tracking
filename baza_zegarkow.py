@@ -30,7 +30,7 @@ from postep import POSTEP
 KATALOG_STRON = FOLDER / "strony_sklepow"
 STRONY_WAZNE_GODZIN = 12
 MAKS_STRON = 1000           # bezpiecznik na jedną listę
-ILE_STRON = {"zegarownia.pl": 194, "zegaris.pl": 257}     # ile stron miały listy 17.12.2026 - do paska postępu
+ILE_STRON = {"zegarownia.pl": 194, "zegaris.pl": 257, "happytime.com.pl": 17}     # ile stron miały listy - do paska postępu
 CZAS_ODCZYTU = 240          # sekundy na odczytanie pobranych list i zapis w Excelu
 
 # sklep -> [(nazwa listy, adres pierwszej strony, wzór adresu kolejnych stron)]
@@ -41,6 +41,13 @@ LISTY = {
     ],
     "zegaris.pl": [("wszystkie", "https://zegaris.pl/zegarki-sklep", "https://zegaris.pl/zegarki-sklep?page={nr}")],
 }
+# happytime.com.pl (dodany 22.12.2026): mapa strony jest z 2020 r. (linki prowadzą na stronę główną), a wyszukiwarkę
+# zabrania robots.txt, więc ceny są z list męskich zegarków marek z listy, które sklep ma (ok. 17 stron).
+# Inną markę dopisz tu: kategoria to fragment adresu happytime.com.pl/zegarki_meskie/<kategoria>.
+MARKI_HAPPYTIME = {"casio": "Casio", "orient": "Orient", "orient_star": "Orient Star", "seiko": "Seiko",
+                   "citizen": "Citizen", "timex": "Timex", "doxa": "Doxa", "bulova": "Bulova"}
+LISTY["happytime.com.pl"] = [(kat, f"https://happytime.com.pl/zegarki_meskie/{kat}",
+                              f"https://happytime.com.pl/zegarki_meskie/{kat}?page={{nr}}") for kat in MARKI_HAPPYTIME]
 
 
 # --- pobieranie list ---------------------------------------------------------
@@ -150,7 +157,36 @@ def kafle_zegaris(strona):
                    "stan": NIEZNANA, "opis": txt(k.select_one(".product-detail"))}
 
 
-CZYTNIKI = {"zegarownia.pl": kafle_zegarownia, "zegaris.pl": kafle_zegaris}
+def kafle_happytime(strona):
+    """Kafel: tytuł "Zegarek CASIO GA-2100-1AER", cena, dostępność w schema.org i nalepka "Produkt dostępny" (wysyłka
+    24h). Bez nalepki strona produktu mówi "Na zamówienie do 3 dni" - to też da się kupić. Markę daje tytuł
+    (a gdy jej tam nie ma - adres /zegarki_meskie/<marka>/...), numer - tytuł."""
+    marki = sorted(MARKI_HAPPYTIME.values(), key=len, reverse=True)       # Orient Star przed Orient
+    for k in strona.select("article.js-product-miniature"):
+        link = k.select_one("h4 a[href]") or k.select_one("a.product_img_link[href]")
+        if not link:
+            continue
+        nazwa = txt(link) or link.get("title", "")
+        tytul = uprosc(re.sub(r"^zegarek\s+", "", nazwa, flags=re.I))
+        sciezka = link["href"].split("://", 1)[-1].split("/")
+        producent = (next((m for m in marki if tytul.startswith(uprosc(m))), "")
+                     or MARKI_HAPPYTIME.get(sciezka[2] if len(sciezka) > 3 else "", ""))
+        stan = (k.select_one('[itemprop="availability"]') or {}).get("content", "")
+        wiersz = {"producent": producent, "nazwa": nazwa,
+                  "model": model_z_tytulu(re.sub(r"^zegarek\s+|\(.*?\)", " ", nazwa, flags=re.I), producent, set())
+                  if producent else "",
+                  "link": link["href"], "cena": kwota(k.select_one("span.price")),
+                  "stan": BRAK if re.search(r"OutOfStock|SoldOut|Discontinued", stan) or re.search("niedostępn", txt(k), re.I)
+                  else DOSTEPNY if "InStock" in stan or re.search("Produkt dostępny", str(k)) else NIEZNANA,
+                  "opis": txt(k.select_one(".product-desc"))}
+        yield wiersz
+        # "ORIENT RA-AC0M01S10B (RA-AC0M01S30B)": ten sam zegarek w innej wersji regionalnej - ta sama oferta
+        for inny in re.findall(r"\(([^()]*\d[^()]*)\)", nazwa):
+            if producent and len(uprosc(inny)) >= 5 and uprosc(inny) != uprosc(wiersz["model"]):
+                yield {**wiersz, "model": inny.strip()}
+
+
+CZYTNIKI = {"zegarownia.pl": kafle_zegarownia, "zegaris.pl": kafle_zegaris, "happytime.com.pl": kafle_happytime}
 
 
 def czytaj_plik(zadanie):

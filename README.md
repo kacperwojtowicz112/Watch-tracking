@@ -6,7 +6,7 @@ Wyniki trafiają do jednego pliku Excela. Jest w nim lista modeli z najniższą 
 
 ## Co robi
 
-- **Sprawdza ceny w 27 sklepach.** Są wśród nich polskie sklepy z zegarkami (np. zegarek.net, zegarki.pl, zegarownia.pl, apart.pl, timetrend.pl) i sklepy producentów (np. Tissot, Hamilton, Longines, Nomos, Junghans, Christopher Ward).
+- **Sprawdza ceny w 28 sklepach.** Są wśród nich polskie sklepy z zegarkami (np. zegarek.net, zegarki.pl, zegarownia.pl, apart.pl, timetrend.pl, happytime.com.pl) i sklepy producentów (np. Tissot, Hamilton, Longines, Nomos, Junghans, Christopher Ward).
 - **Zna warianty modeli.** Model z listy, np. „Tissot PRX 40 Powermatic 80”, to rodzina wielu numerów katalogowych (kolory tarcz, paski, bransolety). Skrypt sprawdza każdy wariant i pokazuje najtańszy z tych, które dziś są dostępne.
 - **Nie pokazuje wyprzedanych ofert jako najtańszych.** Dostępność czyta ze strony produktu.
 - **Zapisuje historię cen.** Jeden wiersz to okres, w którym cena się nie zmieniała. Dzięki temu widać najniższą cenę w historii i średnią.
@@ -71,6 +71,7 @@ Co można zrobić:
 - **Filtrować zegarki:** wyszukiwanie tekstem, marka, styl, rodzaj mechanizmu, opinia skryptu, werdykt, najtańszy sklep, a także zakres ceny dziś i ceny regularnej, średnica, minimalna ocena i obniżka. Można też pokazać tylko dostępne albo tylko śledzone.
 - **Zegarki:** tabela z klikalnymi linkami do ofert, sortowaniem i eksportem do CSV.
 - **Zmiany od wczoraj:** co potaniało, podrożało, pojawiło się w sprzedaży albo zniknęło w ostatnim przebiegu, w porównaniu ze stanem z poprzedniego dnia. Pokazuje osobno najniższe ceny modeli i każdą zmienioną ofertę. Zmiany ceny wynikające tylko z kursu euro, korony czy dolara są domyślnie ukryte. Sklep, którego nie udało się sprawdzić, nie daje fałszywych zmian.
+- **Najniżej w historii:** modele i warianty, których dzisiejsza cena jest najniższą, jaką skrypt zanotował. Domyślnie tylko nowe minima i oferty, które naprawdę potaniały. Widać, ile ta sama oferta kosztowała wcześniej i kiedy.
 - **Szczegóły modelu:** warianty z ceną w każdym sklepie, wykres historii cen według sklepów i lista odczytów.
 - **Wszystkie warianty, Sklepy:** tabele z własnymi filtrami.
 
@@ -89,7 +90,7 @@ Lista modeli pochodzi z pliku `Zegarki męskie 500–10 000 zł – ceny regular
 ## Jak to działa
 
 1. **Etap 1, modele śledzone.** Każdy wariant jest sprawdzany w każdym sklepie. Skrypt używa linków zapamiętanych z poprzednich przebiegów, a gdy ich nie ma, szuka strony produktu w mapie strony sklepu.
-2. **Etap 2, wszystkie warianty.** Skrypt przegląda mapy stron sklepów i dopasowuje adresy produktów do numerów katalogowych. Sklepy bez mapy strony (zegarownia.pl, zegaris.pl) czyta z list kategorii.
+2. **Etap 2, wszystkie warianty.** Skrypt przegląda mapy stron sklepów i dopasowuje adresy produktów do numerów katalogowych. Sklepy bez aktualnej mapy strony (zegarownia.pl, zegaris.pl, happytime.com.pl) czyta z list kategorii.
 3. **Odczyt ceny.** Cenę i dostępność skrypt bierze z danych strukturalnych strony (JSON-LD, mikrodane, meta tagi). Strony z innym produktem pod numerem zegarka, np. z samym paskiem, odrzuca.
 4. **Zapis.** Każdy odczyt trafia od razu do `ceny.db` (SQLite), a na koniec do Excela.
 
@@ -109,7 +110,7 @@ Projekt jest do użytku prywatnego i stara się nie obciążać sklepów:
 |---|---|
 | `porownaj_zegarki.py` | Główny skrypt: start, etap 1, odczyt cen ze stron, mapy stron, `robots.txt`, kursy walut |
 | `ceny_bazy.py` | Etap 2, baza `ceny.db`, zapis Excela, dopasowanie numerów |
-| `baza_zegarkow.py` | Listy kategorii zegarownia.pl i zegaris.pl, zasady zapisu numerów katalogowych |
+| `baza_zegarkow.py` | Listy kategorii zegarownia.pl, zegaris.pl i happytime.com.pl, zasady zapisu numerów katalogowych |
 | `opinie.py` | Ocena, czy zegarek jest wart dzisiejszej ceny |
 | `postep.py` | Paski postępu w konsoli |
 | `uruchom_codziennie.cmd` | Start z Harmonogramu zadań Windows |
