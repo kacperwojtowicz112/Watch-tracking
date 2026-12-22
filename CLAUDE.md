@@ -139,6 +139,14 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
   - 22.12 wszystkie modele z obniżką brały się z dnia 18.12 w zegarek.net (patrz Sklepy).
 - Naprawione 22.12: strona sklepu „na stronie”, która była stroną wariantu z listy, a przestała podawać jego numer (albo pokazuje inny zegarek), dostawała w `ceny.db` klucz "" bez wiersza w Historii. Excel liczył dobrze, ale Historia pamiętała ostatnią cenę jako dostępną (wkruk.pl: Seiko SNE575P1 2090 zł, SSC961P1 3400 zł, Maurice Lacroix AI1108 4990 zł). Teraz `sprawdz_strony` zapisuje ją pod starym numerem (`poprzedni`) jako „link nieaktualny” z uwagą „sprawdź ręcznie”. Trzem zgubionym ofertom przywrócono klucz w `ceny.db` (kopia: scratchpad `diag\ceny_przed_naprawa_kluczy.db`) i sprawdzono je 22.12 13:15: wszystkie trzy nie mają już numeru. Po tym aplikacja zgadza się z kolumną Najniższa cena teraz dla wszystkich modeli.
 - Zakładki: Zegarki, Zmiany od wczoraj, Najniżej w historii, Szczegóły modelu (warianty, wykres historii z Historia: okres Od-Do jako dwa punkty), Wszystkie warianty, Sklepy.
+- Wygląd (od 22.12.2026, prośba użytkownika o ładniejszą aplikację):
+  - Motyw w `.streamlit/config.toml` w folderze głównym (Streamlit czyta go z folderu startu: aplikacja.cmd i Community Cloud startują z głównego). Jasne ciepłe tło, granatowy tekst i panel boczny, mosiężny akcent; czcionki Inter i Fraunces (nagłówki) z Google Fonts. W `font` nie dopisywać zapasowych czcionek po przecinku: Streamlit bierze wszystko po pierwszym „:” jako adres.
+  - Nagłówek („hero”), karty „Okazje dnia” i nagłówek w Szczegółach to HTML przez `st.html` ze stylami na górze app.py; teksty z Excela idą przez `html.escape`.
+  - Okazje dnia: do 4 modeli po filtrach z „Wobec zwykłej” ≤ `OKAZJA` (-3%) i średnią z co najmniej 3 dni.
+  - Kolory w tabelach przez pandas Styler (`pokoloruj`): opinia jak w Excelu, procenty zielone/czerwone, słowa w Zmiana/Rekord. Uwaga: przy Stylerze Streamlit pokazuje tekst ze Stylera we wszystkich kolumnach bez `format` w column_config, więc każda liczbowa kolumna stylowanej tabeli musi mieć format.
+  - „Wobec zwykłej” i „Taniej niż regularnie” zaokrąglone do całych procent (bez „-0%”).
+  - Wykres historii w Altair (schodkowy, kliknięcie sklepu w legendzie go wyróżnia, przerywana linia to średnia na co dzień).
+  - Sprawdzanie wyglądu: serwer `streamlit run` na wolnym porcie i zrzut przez Edge headless z DevTools (sam `--screenshot` łapie tylko ekran ładowania).
 - Zmiany od wczoraj (od 21.12.2026), funkcja `zmiany_od_wczoraj`:
   - Oferta to para wariant + sklep + link. Ten sam wariant bywa w sklepie pod kilkoma linkami w różnych cenach (np. Nomos pasek i bransoleta), więc sama para wariant + sklep dawała złe minimum.
   - Stan „przed” to ostatni okres oferty zaczęty przed północą dnia ostatniego sprawdzenia, a „teraz” to jej ostatni okres w ogóle.

@@ -1,0 +1,33 @@
+# Wygląd aplikacji (aplikacja/app.py). Streamlit czyta ten plik z folderu, z którego startuje aplikacja:
+# na komputerze aplikacja.cmd uruchamia ją z folderu głównego, a Streamlit Community Cloud - z głównego folderu repozytorium.
+
+[theme]
+base = "light"
+# granat tarczy, mosiężny akcent, ciepłe tło jak papier katalogu
+primaryColor = "#9A6B1F"
+backgroundColor = "#FAF8F4"
+secondaryBackgroundColor = "#F1ECE2"
+textColor = "#1C2433"
+linkColor = "#8A5A12"
+borderColor = "#E3DCCD"
+showWidgetBorder = true
+baseRadius = "0.6rem"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Fraunces:https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap"
+dataframeHeaderBackgroundColor = "#F1ECE2"
+dataframeBorderColor = "#E3DCCD"
+chartCategoricalColors = ["#9A6B1F", "#1F4E79", "#2E7D5B", "#B5483B", "#6B5B95", "#C9A227", "#3A7CA5", "#8C6D62", "#5C946E", "#D17A22"]
+
+[theme.sidebar]
+backgroundColor = "#1C2433"
+secondaryBackgroundColor = "#27324A"
+textColor = "#F4EFE6"
+borderColor = "#3A4660"
+primaryColor = "#D4A853"
+linkColor = "#D4A853"
+
+[client]
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false

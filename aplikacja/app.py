@@ -10,9 +10,11 @@ Aplikacja tylko czyta historia_cen.xlsx z folderu głównego, niczego w nim nie 
 dane po przebiegu porownaj_zegarki.py pojawiają się same, a online - po wysłaniu pliku na GitHuba.
 """
 
+import html
 import re
 from pathlib import Path
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 from openpyxl import load_workbook
@@ -22,7 +24,68 @@ PLIK = FOLDER / "historia_cen.xlsx"
 LINK = re.compile(r'HYPERLINK\("([^"]+)"', re.I)
 OPINIE = ["SUPER", "TAK", "RACZEJ TAK", "RACZEJ NIE", "NIE", "BRAK OFERTY"]
 
-st.set_page_config(page_title="Zegarki: ceny i filtry", page_icon="⌚", layout="wide")
+st.set_page_config(page_title="Zegarki – ceny i okazje", page_icon="⌚", layout="wide")
+
+
+# --- wygląd (kolory i czcionki motywu są w .streamlit/config.toml) ---------------------------------
+
+GRANAT, MOSIADZ, ZIELONY, CZERWONY, SZARY = "#1C2433", "#9A6B1F", "#1E7B34", "#B3261E", "#6B7280"
+# te same kolory co opinie w Excelu (KOLORY w opinie.py)
+KOLORY_OPINII = {"SUPER": "#00B050", "TAK": "#A9D08E", "RACZEJ TAK": "#E2EFDA", "RACZEJ NIE": "#FFE699",
+                 "NIE": "#F8CBAD", "BRAK OFERTY": "#E5E7EB"}
+ZNACZEK_OPINII = {"SUPER": "green", "TAK": "green", "RACZEJ TAK": "blue", "RACZEJ NIE": "orange", "NIE": "red"}
+
+st.html("""<style>
+.hero {background: linear-gradient(135deg, #1C2433 0%, #2C3A55 100%); border-radius: 1rem;
+       padding: 1.5rem 2rem 1.4rem; margin-bottom: .4rem;}
+.hero .kicker {color: #D4A853; letter-spacing: .18em; font-size: .72rem; font-weight: 600; text-transform: uppercase;}
+.hero .tytul {font-family: Fraunces, serif; color: #F4EFE6; font-size: 2.3rem; font-weight: 600; line-height: 1.15;
+              margin: .25rem 0 .45rem;}
+.hero .opis {color: #C9CFDB; font-size: .95rem;}
+.hero .opis b {color: #F4EFE6; font-weight: 600;}
+.karta .marka {color: #9A6B1F; letter-spacing: .12em; font-size: .7rem; font-weight: 700; text-transform: uppercase;}
+.karta .model {font-family: Fraunces, serif; font-size: 1.12rem; font-weight: 600; line-height: 1.25; min-height: 2.8rem;
+               margin: .15rem 0 .35rem; color: #1C2433;}
+.karta .cena {font-size: 1.55rem; font-weight: 700; color: #1C2433;}
+.karta .roznica {display: inline-block; margin-left: .45rem; padding: .05rem .45rem; border-radius: .4rem;
+                 background: #E3F1E6; color: #1E7B34; font-size: .85rem; font-weight: 700; vertical-align: middle;}
+.karta .meta {color: #6B7280; font-size: .82rem; margin-top: .2rem;}
+.model-naglowek .marka {color: #9A6B1F; letter-spacing: .14em; font-size: .75rem; font-weight: 700; text-transform: uppercase;}
+.model-naglowek .nazwa {font-family: Fraunces, serif; font-size: 1.9rem; font-weight: 600; color: #1C2433; line-height: 1.2;}
+.stopka {color: #6B7280; font-size: .8rem; text-align: center; margin-top: 2rem;}
+</style>""")
+
+
+def zl(wartosc):
+    """1234.5 -> '1 235 zł'; brak -> '–'."""
+    return f"{wartosc:,.0f} zł".replace(",", "\u00a0") if pd.notna(wartosc) else "–"
+
+
+def kolor_procentu(wartosc):
+    """Zielony tekst dla obniżki (minus), czerwony dla podwyżki."""
+    if pd.isna(wartosc) or abs(wartosc) < 0.5:
+        return ""
+    return f"color: {ZIELONY if wartosc < 0 else CZERWONY}; font-weight: 600"
+
+
+def pokoloruj(tabela, procenty_minus=(), procenty_plus=(), slowa=None):
+    """Kolory w tabeli: opinia jak w Excelu; procenty_minus - minus jest dobry (taniej), procenty_plus - plus jest
+    dobry (np. obniżka w %); slowa - {kolumna: {wartość: kolor tekstu}}. Formaty liczb zostają z column_config,
+    ale tylko w kolumnach, które mają w nim format - inaczej Streamlit pokazuje tekst ze Stylera."""
+    styl = tabela.style.format(na_rep="")
+    if "Opinia" in tabela.columns:
+        styl = styl.map(lambda v: f"background-color: {KOLORY_OPINII[v]}; color: {GRANAT}; font-weight: 600"
+                        if v in KOLORY_OPINII else "", subset=["Opinia"])
+    for kolumna in procenty_minus:
+        if kolumna in tabela.columns:
+            styl = styl.map(kolor_procentu, subset=[kolumna])
+    for kolumna in procenty_plus:
+        if kolumna in tabela.columns:
+            styl = styl.map(lambda v: kolor_procentu(-v) if pd.notna(v) else "", subset=[kolumna])
+    for kolumna, kolory in (slowa or {}).items():
+        if kolumna in tabela.columns:
+            styl = styl.map(lambda v, k=kolory: f"color: {k[v]}; font-weight: 600" if v in k else "", subset=[kolumna])
+    return styl
 
 
 # --- dane ------------------------------------------------------------------
@@ -284,31 +347,36 @@ if zwykle is None:
     zwykle = pd.DataFrame(columns=["Średnia na co dzień", "Dni średniej"], dtype=float)
 zegarki = zegarki.join(zwykle, on="Rodzina")
 zegarki["Wobec zwykłej"] = (zegarki["Najniższa cena teraz"] / zegarki["Średnia na co dzień"] - 1) * 100   # minus: taniej
+# całe procenty (+ 0.0 zamienia -0 na 0), żeby drobne różnice nie wyglądały jak "-0%"
+for _kolumna in ("Wobec zwykłej", "Taniej niż regularnie"):
+    zegarki[_kolumna] = pd.to_numeric(zegarki[_kolumna], errors="coerce").round(0) + 0.0
 
 
 # --- panel boczny: filtry zegarków ---------------------------------------------------
 
 with st.sidebar:
-    st.header("Filtry zegarków")
-    szukaj = st.text_input("Szukaj", placeholder="marka, model, numer, uwagi…")
-    marki = wybor("Marka", zegarki["Marka"], "marka")
-    style = wybor("Styl", zegarki["Styl"], "styl")
-    mechanizmy = wybor("Mechanizm", zegarki["Rodzaj mechanizmu"], "mechanizm")
-    opinie = st.multiselect("Opinia skryptu", [o for o in OPINIE if o in set(zegarki["Opinia"])]
-                            + sorted(set(zegarki["Opinia"]) - set(OPINIE)), placeholder="wszystkie")
-    werdykty = wybor("Werdykt w cenie regularnej", zegarki["Werdykt w cenie regularnej"], "werdykt")
-    sklepy_wybor = wybor("Najtańszy sklep", zegarki["Sklep"], "sklep")
-    st.divider()
-    cena = zakres("Najniższa cena teraz (zł)", zegarki["Najniższa cena teraz"], "cena", 50.0)
-    bez_oferty = st.checkbox("Pokaż też modele bez oferty", value=False)
-    regularna = zakres("Cena regularna (zł)", zegarki["Cena regularna"], "regularna", 50.0)
-    srednica = zakres("Średnica (mm)", zegarki["Średnica"], "srednica", 0.5, "%.1f")
-    ocena = st.slider("Ocena co najmniej", 1, 5, 1)
-    rabat = st.slider("Taniej niż regularnie co najmniej (%)", -50, 80, -50, step=5)
-    st.divider()
-    tylko_dostepne = st.checkbox("Tylko dostępne teraz")
-    tylko_sledzone = st.checkbox("Tylko śledzone")
-    if st.button("Wczytaj plik od nowa"):
+    st.markdown("## :material/tune: Filtry")
+    szukaj = st.text_input("Szukaj", placeholder="marka, model, numer, uwagi…", icon=":material/search:")
+    with st.expander("Zegarek", icon=":material/watch:", expanded=True):
+        marki = wybor("Marka", zegarki["Marka"], "marka")
+        style = wybor("Styl", zegarki["Styl"], "styl")
+        mechanizmy = wybor("Mechanizm", zegarki["Rodzaj mechanizmu"], "mechanizm")
+        srednica = zakres("Średnica (mm)", zegarki["Średnica"], "srednica", 0.5, "%.1f")
+    with st.expander("Cena", icon=":material/payments:", expanded=True):
+        cena = zakres("Najniższa cena teraz (zł)", zegarki["Najniższa cena teraz"], "cena", 50.0)
+        bez_oferty = st.checkbox("Pokaż też modele bez oferty", value=False)
+        regularna = zakres("Cena regularna (zł)", zegarki["Cena regularna"], "regularna", 50.0)
+        rabat = st.slider("Taniej niż regularnie co najmniej (%)", -50, 80, -50, step=5)
+        sklepy_wybor = wybor("Najtańszy sklep", zegarki["Sklep"], "sklep")
+    with st.expander("Ocena i opinia", icon=":material/star:"):
+        opinie = st.multiselect("Opinia skryptu", [o for o in OPINIE if o in set(zegarki["Opinia"])]
+                                + sorted(set(zegarki["Opinia"]) - set(OPINIE)), placeholder="wszystkie")
+        werdykty = wybor("Werdykt w cenie regularnej", zegarki["Werdykt w cenie regularnej"], "werdykt")
+        ocena = st.slider("Ocena co najmniej", 1, 5, 1)
+    tylko_dostepne = st.toggle("Tylko dostępne teraz")
+    tylko_sledzone = st.toggle("Tylko śledzone")
+    st.space("small")
+    if st.button("Wczytaj plik od nowa", icon=":material/refresh:", width="stretch"):
         st.cache_data.clear()
         st.rerun()
 
@@ -339,21 +407,58 @@ wynik = zegarki[maska]
 
 # --- nagłówek ------------------------------------------------------------------
 
-st.title("⌚ Zegarki: ceny i filtry")
-ostatnie = pd.to_datetime(zegarki["Ostatnie sprawdzenie"], errors="coerce").max()
-st.caption("Ceny w polskich sklepach i u producentów, sprawdzane automatycznie"
-           + (f"; ostatnie sprawdzenie: {ostatnie:%d.%m.%Y %H:%M}" if pd.notna(ostatnie) else "")
-           + ". Przed zakupem sprawdź cenę na stronie sklepu.")
+ostatnie = max([d for d in (pd.to_datetime(zegarki["Ostatnie sprawdzenie"], errors="coerce").max(),
+                            historia["Do"].max() if "Do" in historia else pd.NaT) if pd.notna(d)], default=pd.NaT)
+liczba_sklepow = int(sklepy["Sprawdzać"].astype(str).str.lower().eq("tak").sum()) if "Sprawdzać" in sklepy else 0
+st.html(f"""<div class="hero">
+  <div class="kicker">Porównywarka cen zegarków</div>
+  <div class="tytul">Zegarki – ceny i okazje</div>
+  <div class="opis">{len(zegarki)} modeli{f" · {liczba_sklepow} sklepów" if liczba_sklepow else ""}
+  {f" · ostatnie sprawdzenie <b>{ostatnie:%d.%m.%Y, %H:%M}</b>" if pd.notna(ostatnie) else ""}
+  · przed zakupem sprawdź cenę na stronie sklepu</div>
+</div>""")
 
-k1, k2, k3, k4 = st.columns(4)
-k1.metric("Modeli po filtrach", f"{len(wynik)} z {len(zegarki)}")
 z_cena = wynik["Najniższa cena teraz"].dropna()
-k2.metric("Z ofertą teraz", len(z_cena))
-k3.metric("Najtańszy", f"{z_cena.min():,.0f} zł".replace(",", " ") if len(z_cena) else "–")
-k4.metric("SUPER / TAK", f"{(wynik['Opinia'] == 'SUPER').sum()} / {(wynik['Opinia'] == 'TAK').sum()}")
+OKAZJA = -3.0       # %: tyle co najmniej taniej niż zwykle, żeby model trafił do okazji
+taniej_niz_zwykle = wynik[(wynik["Wobec zwykłej"] <= OKAZJA) & (wynik["Dni średniej"] >= 3)]
+with st.container(horizontal=True):
+    st.metric("Modele po filtrach", f"{len(wynik)} z {len(zegarki)}", border=True, icon=":material/filter_alt:")
+    st.metric("Z ofertą teraz", len(z_cena), border=True, icon=":material/storefront:")
+    st.metric("Najtańszy", zl(z_cena.min()) if len(z_cena) else "–", border=True, icon=":material/sell:")
+    st.metric("Taniej niż zwykle", len(taniej_niz_zwykle), border=True, icon=":material/trending_down:",
+              help=f"Modele o co najmniej {-OKAZJA:.0f}% tańsze niż średnia na co dzień")
+    st.metric("SUPER / TAK", f"{(wynik['Opinia'] == 'SUPER').sum()} / {(wynik['Opinia'] == 'TAK').sum()}",
+              border=True, icon=":material/thumb_up:")
 
+
+def karta_okazji(model):
+    """Karta modelu z ceną dużo niższą niż zwykle."""
+    with st.container(border=True):
+        st.html(f"""<div class="karta">
+          <div class="marka">{html.escape(str(model['Marka']))}</div>
+          <div class="model">{html.escape(str(model['Model']))}</div>
+          <div><span class="cena">{zl(model['Najniższa cena teraz'])}</span>
+               <span class="roznica">{model['Wobec zwykłej']:+.0f}%</span></div>
+          <div class="meta">zwykle ok. {zl(model['Średnia na co dzień'])}<br>{html.escape(str(model['Sklep']))}</div>
+        </div>""")
+        if jest(model["Link"]):
+            st.link_button("Zobacz ofertę", model["Link"], icon=":material/open_in_new:", width="stretch")
+
+
+okazje = taniej_niz_zwykle.sort_values("Wobec zwykłej").head(4)
+if len(okazje):
+    st.markdown("#### :material/local_fire_department: Okazje dnia")
+    st.caption(f"Najmocniej przecenione wobec średniej na co dzień (po filtrach). Wszystkie w zakładce Zegarki "
+               "po sortowaniu „Wobec zwykłej”.")
+    for kolumna, (_, model) in zip(st.columns(4), okazje.iterrows()):
+        with kolumna:
+            karta_okazji(model)
+
+st.space("small")
 zakladka_z, zakladka_zm, zakladka_n, zakladka_m, zakladka_w, zakladka_s = st.tabs(
-    ["Zegarki", "Zmiany od wczoraj", "Najniżej w historii", "Szczegóły modelu", "Wszystkie warianty", "Sklepy"])
+    [":material/watch: Zegarki", ":material/compare_arrows: Zmiany od wczoraj",
+     ":material/military_tech: Najniżej w historii", ":material/info: Szczegóły modelu",
+     ":material/list: Wszystkie warianty", ":material/store: Sklepy"])
 
 
 # --- zakładka: zegarki ------------------------------------------------------------
@@ -361,23 +466,27 @@ zakladka_z, zakladka_zm, zakladka_n, zakladka_m, zakladka_w, zakladka_s = st.tab
 FORMAT_ZL = st.column_config.NumberColumn(format="%.0f zł")
 
 with zakladka_z:
-    sortowanie = st.selectbox("Sortuj według", ["Najniższa cena teraz", "Wobec zwykłej", "Taniej niż regularnie",
+    s1, s2 = st.columns([1, 3], vertical_alignment="bottom")
+    sortowanie = s1.selectbox("Sortuj według", ["Najniższa cena teraz", "Wobec zwykłej", "Taniej niż regularnie",
                                                 "Średnia na co dzień", "Ocena (1–5)", "Cena regularna", "Marka",
                                                 "Średnica"], key="sort")
     rosnaco = sortowanie in ("Najniższa cena teraz", "Wobec zwykłej", "Średnia na co dzień", "Cena regularna", "Marka",
                              "Średnica")
     dni_historii = int(zwykle["Dni średniej"].max()) if len(zwykle) else 0
-    st.caption(f"„Średnia na co dzień”: średnia z najniższych cen, za które model dało się kupić w kolejnych dniach "
+    s2.caption(f"„Średnia na co dzień”: średnia z najniższych cen, za które model dało się kupić w kolejnych dniach "
                f"(ostatnie {DNI_SREDNIEJ} dni; teraz najwyżej z {dni_historii} dni). „Wobec zwykłej”: dzisiejsza cena "
-               "w porównaniu z tą średnią; minus znaczy, że dziś jest taniej niż zwykle, plus - drożej.")
+               f"w porównaniu z tą średnią; :green[minus] - dziś taniej niż zwykle, :red[plus] - drożej.")
     kolumny = ["Marka", "Model", "Najniższa cena teraz", "Średnia na co dzień", "Wobec zwykłej", "Cena regularna",
                "Taniej niż regularnie", "Opinia", "Sklep", "Dostępność", "Link", "Wariant (numer)", "Ocena (1–5)",
                "Styl", "Mechanizm", "Średnica", "Najniższa cena w historii", "Dni średniej", "Wariantów", "Śledzony",
                "Ostatnie sprawdzenie", "Uzasadnienie opinii", "Dlaczego warto / uwagi"]
     st.dataframe(
-        wynik.sort_values(sortowanie, ascending=rosnaco, na_position="last")[kolumny],
+        pokoloruj(wynik.sort_values(sortowanie, ascending=rosnaco, na_position="last")[kolumny],
+                  procenty_minus=["Wobec zwykłej"], procenty_plus=["Taniej niż regularnie"]),
         hide_index=True, width="stretch", height=620,
         column_config={
+            "Marka": st.column_config.TextColumn(pinned=True),
+            "Model": st.column_config.TextColumn(pinned=True),
             "Najniższa cena teraz": FORMAT_ZL, "Cena regularna": FORMAT_ZL, "Najniższa cena w historii": FORMAT_ZL,
             "Średnia na co dzień": st.column_config.NumberColumn(
                 format="%.0f zł", help="Średnia z najniższych cen kupna z każdego dnia (ostatnie 30 dni)"),
@@ -385,6 +494,7 @@ with zakladka_z:
                 format="%+.0f%%", help="Dzisiejsza cena wobec średniej na co dzień; minus: taniej niż zwykle, "
                                        "plus: drożej"),
             "Dni średniej": st.column_config.NumberColumn(format="%d", help="Z ilu dni jest średnia na co dzień"),
+            "Wariantów": st.column_config.NumberColumn(format="%d"),
             "Taniej niż regularnie": st.column_config.NumberColumn("Taniej niż reg.", format="%.0f%%"),
             "Link": st.column_config.LinkColumn("Link", display_text="otwórz"),
             "Ocena (1–5)": st.column_config.NumberColumn("Ocena", format="%d ★"),
@@ -393,7 +503,7 @@ with zakladka_z:
             "Śledzony": st.column_config.CheckboxColumn(),
         })
     st.download_button("Pobierz wynik jako CSV", wynik[kolumny].to_csv(index=False, sep=";").encode("utf-8-sig"),
-                       "zegarki_filtr.csv", "text/csv")
+                       "zegarki_filtr.csv", "text/csv", icon=":material/download:")
 
 
 # --- zakładka: zmiany od wczoraj ----------------------------------------------------------
@@ -402,6 +512,9 @@ FORMAT_ROZNICA = st.column_config.NumberColumn("Różnica", format="%+.0f zł")
 FORMAT_ROZNICA_PROC = st.column_config.NumberColumn("Różnica %", format="%+.1f%%")
 KOLEJNOSC_ZMIAN = {"taniej": 0, "pojawił się w sprzedaży": 1, "nowa oferta": 1, "znowu dostępna": 1, "drożej": 2,
                    "zniknął ze sprzedaży": 3, "niedostępna": 3, "tylko kurs waluty": 4}
+KOLORY_ZMIAN = {"taniej": ZIELONY, "pojawił się w sprzedaży": "#1F4E79", "nowa oferta": "#1F4E79",
+                "znowu dostępna": "#1F4E79", "drożej": CZERWONY, "zniknął ze sprzedaży": SZARY, "niedostępna": SZARY,
+                "tylko kurs waluty": SZARY}
 
 with zakladka_zm:
     zmiany = zmiany_od_wczoraj(PLIK.stat().st_mtime, historia, warianty)
@@ -428,19 +541,22 @@ with zakladka_zm:
 
         modele_zm, oferty_zm = przytnij(zmiany["modele"]), przytnij(zmiany["oferty"])
         policz = modele_zm["Zmiana"].value_counts()
-        z1, z2, z3, z4 = st.columns(4)
-        z1.metric("Modele taniej", int(policz.get("taniej", 0)))
-        z2.metric("Modele drożej", int(policz.get("drożej", 0)))
-        z3.metric("Pojawiły się w sprzedaży", int(policz.get("pojawił się w sprzedaży", 0)))
-        z4.metric("Zniknęły ze sprzedaży", int(policz.get("zniknął ze sprzedaży", 0)))
+        with st.container(horizontal=True):
+            st.metric("Modele taniej", int(policz.get("taniej", 0)), border=True, icon=":material/arrow_downward:")
+            st.metric("Modele drożej", int(policz.get("drożej", 0)), border=True, icon=":material/arrow_upward:")
+            st.metric("Pojawiły się w sprzedaży", int(policz.get("pojawił się w sprzedaży", 0)), border=True,
+                      icon=":material/add_circle:")
+            st.metric("Zniknęły ze sprzedaży", int(policz.get("zniknął ze sprzedaży", 0)), border=True,
+                      icon=":material/remove_circle:")
 
         st.subheader("Modele: zmiana najniższej ceny")
         if modele_zm.empty:
             st.info("Najniższe ceny modeli się nie zmieniły.")
         else:
             st.dataframe(
-                modele_zm[["Zmiana", "Rodzina", "Było", "Jest", "Różnica", "Różnica %", "Sklep", "Link", "Model",
-                           "Sklep przed"]],
+                pokoloruj(modele_zm[["Zmiana", "Rodzina", "Było", "Jest", "Różnica", "Różnica %", "Sklep", "Link",
+                                     "Model", "Sklep przed"]],
+                          procenty_minus=["Różnica", "Różnica %"], slowa={"Zmiana": KOLORY_ZMIAN}),
                 hide_index=True, width="stretch",
                 column_config={"Rodzina": "Model", "Było": FORMAT_ZL, "Jest": FORMAT_ZL, "Różnica": FORMAT_ROZNICA,
                                "Różnica %": FORMAT_ROZNICA_PROC, "Sklep": "Najtańszy sklep teraz",
@@ -457,8 +573,9 @@ with zakladka_zm:
                 oferty_zm = oferty_zm[oferty_zm["Zmiana"].isin(rodzaje)]
             st.caption(f"{len(oferty_zm)} zmian")
             st.dataframe(
-                oferty_zm[["Zmiana", "Rodzina", "Model", "Nazwa", "Sklep", "Było", "Jest", "Różnica", "Różnica %",
-                           "Dostępność", "Link"]],
+                pokoloruj(oferty_zm[["Zmiana", "Rodzina", "Model", "Nazwa", "Sklep", "Było", "Jest", "Różnica",
+                                     "Różnica %", "Dostępność", "Link"]],
+                          procenty_minus=["Różnica", "Różnica %"], slowa={"Zmiana": KOLORY_ZMIAN}),
                 hide_index=True, width="stretch", height=500,
                 column_config={"Rodzina": "Model", "Model": "Numer", "Było": FORMAT_ZL, "Jest": FORMAT_ZL,
                                "Różnica": FORMAT_ROZNICA, "Różnica %": FORMAT_ROZNICA_PROC,
@@ -468,6 +585,7 @@ with zakladka_zm:
 # --- zakładka: najniżej w historii --------------------------------------------------------
 
 PROG_TANIEJ = 1.0       # %: mniejsze różnice to zwykle tylko kurs walut w sklepach zagranicznych
+KOLORY_REKORDU = {"nowe minimum": ZIELONY, "równe minimum": "#1F4E79", "pierwsza cena": SZARY}
 
 
 def najnizej_w_historii(tabela, klucz, wczesniej, tylko_tansze):
@@ -528,9 +646,10 @@ with zakladka_n:
             st.info("Żaden model nie spełnia warunków.")
         else:
             st.dataframe(
-                rekordy[["Marka", "Model", "Najniższa cena teraz", "Rekord", "Spadek", "Ta oferta wcześniej",
-                         "Kiedy droższa", "Wcześniej najniżej", "Cena regularna", "Taniej niż regularnie", "Opinia", "Sklep",
-                         "Dostępność", "Link", "Wariant (numer)"]],
+                pokoloruj(rekordy[["Marka", "Model", "Najniższa cena teraz", "Rekord", "Spadek", "Ta oferta wcześniej",
+                                   "Kiedy droższa", "Wcześniej najniżej", "Cena regularna", "Taniej niż regularnie",
+                                   "Opinia", "Sklep", "Dostępność", "Link", "Wariant (numer)"]],
+                          procenty_plus=["Spadek", "Taniej niż regularnie"], slowa={"Rekord": KOLORY_REKORDU}),
                 hide_index=True, width="stretch", column_config=KOLUMNY_REKORDU)
 
         with st.expander("Warianty w najniższej cenie w historii"):
@@ -538,9 +657,10 @@ with zakladka_n:
                                                      "Model", wczesniej, tylko_tansze)
             st.caption(f"{len(w_rek)} wariantów" + (f" (z ceną równą najniższej w historii: {w_wszystkie})" if tylko_tansze else ""))
             st.dataframe(
-                w_rek[["Rodzina", "Model", "Nazwa", "Najniższa cena teraz", "Rekord", "Spadek", "Ta oferta wcześniej",
-                       "Kiedy droższa",
-                       "Najtańszy sklep", "Dostępność", "Link", "Cena regularna"]],
+                pokoloruj(w_rek[["Rodzina", "Model", "Nazwa", "Najniższa cena teraz", "Rekord", "Spadek",
+                                 "Ta oferta wcześniej", "Kiedy droższa", "Najtańszy sklep", "Dostępność", "Link",
+                                 "Cena regularna"]],
+                          procenty_plus=["Spadek"], slowa={"Rekord": KOLORY_REKORDU}),
                 hide_index=True, width="stretch",
                 column_config={"Rodzina": "Model", "Model": "Numer", **KOLUMNY_REKORDU})
 
@@ -551,21 +671,36 @@ with zakladka_m:
     rodziny = wynik["Rodzina"].tolist() or zegarki["Rodzina"].tolist()
     rodzina = st.selectbox("Model (lista zgodna z filtrami)", rodziny, key="rodzina")
     model = zegarki[zegarki["Rodzina"] == rodzina].iloc[0]
-    a, d, b, c = st.columns(4)
-    a.metric("Najniższa cena teraz", f"{model['Najniższa cena teraz']:,.0f} zł".replace(",", " ")
-             if pd.notna(model["Najniższa cena teraz"]) else "brak oferty")
-    d.metric("Średnia na co dzień", f"{model['Średnia na co dzień']:,.0f} zł".replace(",", " ")
-             if pd.notna(model["Średnia na co dzień"]) else "–",
-             help=f"Średnia z najniższych cen kupna z każdego dnia (ostatnie {DNI_SREDNIEJ} dni)")
-    b.metric("Cena regularna", f"{model['Cena regularna']:,.0f} zł".replace(",", " ")
-             if pd.notna(model["Cena regularna"]) else "–")
-    c.metric("Najniższa w historii", f"{model['Najniższa cena w historii']:,.0f} zł".replace(",", " ")
-             if pd.notna(model["Najniższa cena w historii"]) else "–")
-    st.markdown(f"**Opinia:** {model['Opinia']}" + (f": {model['Uzasadnienie opinii']}" if jest(model["Uzasadnienie opinii"]) else ""))
-    if jest(model["Dlaczego warto / uwagi"]):
-        st.markdown(f"**Dlaczego warto:** {model['Dlaczego warto / uwagi']}")
-    if jest(model["Link"]):
-        st.link_button(f"Najtańsza oferta: {model['Sklep']}", model["Link"])
+    with st.container(border=True):
+        st.html(f"""<div class="model-naglowek">
+          <div class="marka">{html.escape(str(model['Marka']))}</div>
+          <div class="nazwa">{html.escape(str(model['Model']))}</div></div>""")
+        with st.container(horizontal=True):
+            opinia = str(model["Opinia"])
+            st.badge(opinia, color=ZNACZEK_OPINII.get(opinia, "gray"), icon=":material/rate_review:")
+            for pole, ikona in (("Styl", ":material/style:"), ("Rodzaj mechanizmu", ":material/settings:")):
+                if jest(model[pole]):
+                    st.badge(str(model[pole]), color="gray", icon=ikona)
+            if pd.notna(model["Średnica"]):
+                st.badge(f"{model['Średnica']:.1f} mm", color="gray", icon=":material/straighten:")
+            if pd.notna(model["Ocena (1–5)"]):
+                st.badge("★" * int(model["Ocena (1–5)"]), color="orange")
+        teraz, zwykla = model["Najniższa cena teraz"], model["Średnia na co dzień"]
+        with st.container(horizontal=True):
+            st.metric("Najniższa cena teraz", zl(teraz) if pd.notna(teraz) else "brak oferty", border=True,
+                      delta=f"{model['Wobec zwykłej']:+.0f}% wobec zwykłej" if pd.notna(model["Wobec zwykłej"]) else None,
+                      delta_color="inverse")
+            st.metric("Średnia na co dzień", zl(zwykla), border=True,
+                      help=f"Średnia z najniższych cen kupna z każdego dnia (ostatnie {DNI_SREDNIEJ} dni)")
+            st.metric("Cena regularna", zl(model["Cena regularna"]), border=True)
+            st.metric("Najniższa w historii", zl(model["Najniższa cena w historii"]), border=True)
+        if jest(model["Uzasadnienie opinii"]):
+            st.markdown(f"**Opinia skryptu:** {model['Uzasadnienie opinii']}")
+        if jest(model["Dlaczego warto / uwagi"]):
+            st.markdown(f"**Dlaczego warto:** {model['Dlaczego warto / uwagi']}")
+        if jest(model["Link"]):
+            st.link_button(f"Najtańsza oferta: {model['Sklep']}", model["Link"], type="primary",
+                           icon=":material/open_in_new:")
 
     jego = warianty[warianty["Rodzina"] == rodzina]
     st.subheader(f"Warianty ({len(jego)})")
@@ -597,9 +732,25 @@ with zakladka_m:
                                 h[["Do", "Sklep", "Cena"]].rename(columns={"Do": "Data"})])
             punkty["Data"] = punkty["Data"].dt.floor("h")
             wykres = punkty.groupby(["Data", "Sklep"], as_index=False)["Cena"].min()
-            st.line_chart(wykres, x="Data", y="Cena", color="Sklep", height=380)
+            wybor_sklepu = alt.selection_point(fields=["Sklep"], bind="legend")
+            linie = alt.Chart(wykres).mark_line(interpolate="step-after", strokeWidth=2.5, point=True).encode(
+                x=alt.X("Data:T", title=None, axis=alt.Axis(format="%d.%m", labelAngle=0, tickCount="day")),
+                y=alt.Y("Cena:Q", title="Cena (zł)", scale=alt.Scale(zero=False), axis=alt.Axis(format=",.0f")),
+                color=alt.Color("Sklep:N", legend=alt.Legend(orient="bottom", title=None)),
+                opacity=alt.condition(wybor_sklepu, alt.value(1), alt.value(0.15)),
+                tooltip=[alt.Tooltip("Sklep:N"), alt.Tooltip("Data:T", format="%d.%m.%Y %H:%M"),
+                         alt.Tooltip("Cena:Q", format=",.0f", title="Cena (zł)")]).add_params(wybor_sklepu)
+            warstwy = [linie]
+            if pd.notna(zwykla):
+                warstwy.append(alt.Chart(pd.DataFrame({"y": [zwykla], "opis": ["średnia na co dzień"]}))
+                               .mark_rule(strokeDash=[6, 4], color=SZARY)
+                               .encode(y="y:Q", tooltip=[alt.Tooltip("opis:N", title=""),
+                                                         alt.Tooltip("y:Q", format=",.0f", title="zł")]))
+            st.altair_chart(alt.layer(*warstwy).properties(height=380), width="stretch")
+            st.caption("Kliknij sklep w legendzie, żeby go wyróżnić; przerywana linia to średnia na co dzień.")
             st.dataframe(h.sort_values("Do", ascending=False)[["Od", "Do", "Sprawdzeń", "Model", "Sklep", "Cena",
-                                                               "Dostępność", "Link", "Uwagi"]],
+                                                               "Dostępność", "Link", "Uwagi"]]
+                         .assign(Uwagi=lambda t: t["Uwagi"].astype(object).where(t["Uwagi"].notna(), "")),
                          hide_index=True, width="stretch",
                          column_config={"Cena": FORMAT_ZL, "Model": "Numer",
                                         "Od": st.column_config.DatetimeColumn(format="DD.MM.YYYY HH:mm"),
@@ -610,8 +761,8 @@ with zakladka_m:
 # --- zakładka: wszystkie warianty ---------------------------------------------------------
 
 with zakladka_w:
-    f1, f2, f3, f4 = st.columns([2, 2, 2, 1])
-    szukaj_w = f1.text_input("Szukaj wariantu", placeholder="numer, nazwa…", key="szukaj_w")
+    f1, f2, f3, f4 = st.columns([2, 2, 2, 1], vertical_alignment="bottom")
+    szukaj_w = f1.text_input("Szukaj wariantu", placeholder="numer, nazwa…", key="szukaj_w", icon=":material/search:")
     producenci = f2.multiselect("Producent", sorted(warianty["Producent"].dropna().astype(str).unique()),
                                 placeholder="wszyscy", key="prod_w")
     rodziny_w = f3.multiselect("Model (rodzina)", sorted(warianty["Rodzina"].dropna().astype(str).unique()),
@@ -647,3 +798,6 @@ with zakladka_s:
     s = sklepy[sklepy["Sprawdzać"].astype(str).str.lower().eq("tak")] if tylko_spr else sklepy
     st.dataframe(s[["Sklep", "Sprawdzać", "Uwagi", "Jak skrypt szuka"]], hide_index=True, width="stretch",
                  height=600, column_config={"Sklep": st.column_config.LinkColumn()})
+
+st.html('<div class="stopka">Dane: historia_cen.xlsx, aktualizowane automatycznie kilka razy dziennie · '
+        'użytek prywatny · ceny orientacyjne, decyduje strona sklepu</div>')
