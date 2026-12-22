@@ -69,7 +69,7 @@ Aplikacja online pokazuje `historia_cen.xlsx` z GitHuba, więc nowe ceny widać 
 Co można zrobić:
 
 - **Okazje dnia:** na górze strony karty z modelami, które dziś są najmocniej tańsze niż zwykle, z przyciskiem do oferty.
-- **Filtrować zegarki:** wyszukiwanie tekstem, marka, styl, rodzaj mechanizmu, opinia skryptu, werdykt, najtańszy sklep, a także zakres ceny dziś i ceny regularnej, średnica, minimalna ocena i obniżka. Można też pokazać tylko dostępne albo tylko śledzone.
+- **Filtrować zegarki:** wyszukiwanie tekstem, marka, styl, rodzaj mechanizmu, opinia skryptu, werdykt, najtańszy sklep, a także zakres ceny dziś i ceny regularnej, średnica, minimalna ocena i cena wobec regularnej (np. „najwyżej -20%”, czyli co najmniej 20% taniej). Można też pokazać tylko dostępne albo tylko śledzone.
 - **Zegarki:** tabela z klikalnymi linkami do ofert, sortowaniem i eksportem do CSV. Obok dzisiejszej ceny jest „średnia na co dzień”: średnia z najniższych cen, za które model dało się kupić w kolejnych dniach (ostatnie 30 dni). Lepiej niż cena regularna pokazuje, ile zegarek naprawdę kosztuje i czy dziś jest okazja.
 - **Zmiany od wczoraj:** co potaniało, podrożało, pojawiło się w sprzedaży albo zniknęło w ostatnim przebiegu, w porównaniu ze stanem z poprzedniego dnia. Pokazuje osobno najniższe ceny modeli i każdą zmienioną ofertę. Zmiany ceny wynikające tylko z kursu euro, korony czy dolara są domyślnie ukryte. Sklep, którego nie udało się sprawdzić, nie daje fałszywych zmian.
 - **Najniżej w historii:** modele i warianty, których dzisiejsza cena jest najniższą, jaką skrypt zanotował. Domyślnie tylko nowe minima i oferty, które naprawdę potaniały. Widać, ile ta sama oferta kosztowała wcześniej i kiedy.

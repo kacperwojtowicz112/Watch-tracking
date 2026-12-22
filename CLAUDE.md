@@ -144,7 +144,8 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
   - Nagłówek („hero”), karty „Okazje dnia” i nagłówek w Szczegółach to HTML przez `st.html` ze stylami na górze app.py; teksty z Excela idą przez `html.escape`.
   - Okazje dnia: do 4 modeli po filtrach z „Wobec zwykłej” ≤ `OKAZJA` (-3%) i średnią z co najmniej 3 dni.
   - Kolory w tabelach przez pandas Styler (`pokoloruj`): opinia jak w Excelu, procenty zielone/czerwone, słowa w Zmiana/Rekord. Uwaga: przy Stylerze Streamlit pokazuje tekst ze Stylera we wszystkich kolumnach bez `format` w column_config, więc każda liczbowa kolumna stylowanej tabeli musi mieć format.
-  - „Wobec zwykłej” i „Taniej niż regularnie” zaokrąglone do całych procent (bez „-0%”).
+  - „Wobec zwykłej” i „Wobec regularnej” zaokrąglone do całych procent (bez „-0%”).
+  - „Wobec regularnej” (dawniej „Taniej niż regularnie”, zmiana 22.12 na prośbę użytkownika): cena teraz / cena regularna - 1, minus = taniej, jak „Wobec zwykłej”. Filtr w panelu: „Wobec ceny regularnej najwyżej (%)”, 50 = wyłączony. Kolumna „Rabat” w wariantach zostaje dodatnia (to rabat z Excela).
   - Wykres historii w Altair (schodkowy, kliknięcie sklepu w legendzie go wyróżnia, przerywana linia to średnia na co dzień).
   - Sprawdzanie wyglądu: serwer `streamlit run` na wolnym porcie i zrzut przez Edge headless z DevTools (sam `--screenshot` łapie tylko ekran ładowania).
 - Zmiany od wczoraj (od 21.12.2026), funkcja `zmiany_od_wczoraj`:

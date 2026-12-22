@@ -165,7 +165,7 @@ def wczytaj(chwila_zmiany):
     for kolumna in ("Cena regularna", "Najniższa cena teraz", "Najniższa cena w historii", "Średnia cena w historii",
                     "Ocena (1–5)"):
         z[kolumna] = pd.to_numeric(z[kolumna], errors="coerce")
-    z["Taniej niż regularnie"] = (1 - z["Najniższa cena teraz"] / z["Cena regularna"]) * 100
+    z["Wobec regularnej"] = (z["Najniższa cena teraz"] / z["Cena regularna"] - 1) * 100     # minus: taniej
     z["Śledzony"] = z["Śledzony"].fillna("").astype(str).str.lower().eq("tak")
 
     jako_tekst = lambda v: str(v) if jest(v) else None     # numery bywają liczbami (np. Junghans 27437100)
@@ -348,7 +348,7 @@ if zwykle is None:
 zegarki = zegarki.join(zwykle, on="Rodzina")
 zegarki["Wobec zwykłej"] = (zegarki["Najniższa cena teraz"] / zegarki["Średnia na co dzień"] - 1) * 100   # minus: taniej
 # całe procenty (+ 0.0 zamienia -0 na 0), żeby drobne różnice nie wyglądały jak "-0%"
-for _kolumna in ("Wobec zwykłej", "Taniej niż regularnie"):
+for _kolumna in ("Wobec zwykłej", "Wobec regularnej"):
     zegarki[_kolumna] = pd.to_numeric(zegarki[_kolumna], errors="coerce").round(0) + 0.0
 
 
@@ -366,7 +366,8 @@ with st.sidebar:
         cena = zakres("Najniższa cena teraz (zł)", zegarki["Najniższa cena teraz"], "cena", 50.0)
         bez_oferty = st.checkbox("Pokaż też modele bez oferty", value=False)
         regularna = zakres("Cena regularna (zł)", zegarki["Cena regularna"], "regularna", 50.0)
-        rabat = st.slider("Taniej niż regularnie co najmniej (%)", -50, 80, -50, step=5)
+        rabat = st.slider("Wobec ceny regularnej najwyżej (%)", -80, 50, 50, step=5,
+                          help="Np. -20: tylko modele co najmniej 20% tańsze niż cena regularna")
         sklepy_wybor = wybor("Najtańszy sklep", zegarki["Sklep"], "sklep")
     with st.expander("Ocena i opinia", icon=":material/star:"):
         opinie = st.multiselect("Opinia skryptu", [o for o in OPINIE if o in set(zegarki["Opinia"])]
@@ -396,8 +397,8 @@ maska &= w_zakresie(zegarki["Cena regularna"], regularna, puste_tez=True)
 maska &= w_zakresie(zegarki["Średnica"], srednica, puste_tez=True)
 if ocena > 1:       # modele bez oceny (dawni kandydaci) znikają dopiero przy ostrzejszym filtrze
     maska &= zegarki["Ocena (1–5)"] >= ocena
-if rabat > -50:
-    maska &= zegarki["Taniej niż regularnie"] >= rabat
+if rabat < 50:
+    maska &= zegarki["Wobec regularnej"] <= rabat
 if tylko_dostepne:
     maska &= zegarki["Dostępność"].astype(str).str.lower().eq("dostępny")
 if tylko_sledzone:
@@ -467,22 +468,22 @@ FORMAT_ZL = st.column_config.NumberColumn(format="%.0f zł")
 
 with zakladka_z:
     s1, s2 = st.columns([1, 3], vertical_alignment="bottom")
-    sortowanie = s1.selectbox("Sortuj według", ["Najniższa cena teraz", "Wobec zwykłej", "Taniej niż regularnie",
+    sortowanie = s1.selectbox("Sortuj według", ["Najniższa cena teraz", "Wobec zwykłej", "Wobec regularnej",
                                                 "Średnia na co dzień", "Ocena (1–5)", "Cena regularna", "Marka",
                                                 "Średnica"], key="sort")
-    rosnaco = sortowanie in ("Najniższa cena teraz", "Wobec zwykłej", "Średnia na co dzień", "Cena regularna", "Marka",
-                             "Średnica")
+    rosnaco = sortowanie in ("Najniższa cena teraz", "Wobec zwykłej", "Wobec regularnej", "Średnia na co dzień",
+                             "Cena regularna", "Marka", "Średnica")
     dni_historii = int(zwykle["Dni średniej"].max()) if len(zwykle) else 0
     s2.caption(f"„Średnia na co dzień”: średnia z najniższych cen, za które model dało się kupić w kolejnych dniach "
                f"(ostatnie {DNI_SREDNIEJ} dni; teraz najwyżej z {dni_historii} dni). „Wobec zwykłej”: dzisiejsza cena "
                f"w porównaniu z tą średnią; :green[minus] - dziś taniej niż zwykle, :red[plus] - drożej.")
     kolumny = ["Marka", "Model", "Najniższa cena teraz", "Średnia na co dzień", "Wobec zwykłej", "Cena regularna",
-               "Taniej niż regularnie", "Opinia", "Sklep", "Dostępność", "Link", "Wariant (numer)", "Ocena (1–5)",
+               "Wobec regularnej", "Opinia", "Sklep", "Dostępność", "Link", "Wariant (numer)", "Ocena (1–5)",
                "Styl", "Mechanizm", "Średnica", "Najniższa cena w historii", "Dni średniej", "Wariantów", "Śledzony",
                "Ostatnie sprawdzenie", "Uzasadnienie opinii", "Dlaczego warto / uwagi"]
     st.dataframe(
         pokoloruj(wynik.sort_values(sortowanie, ascending=rosnaco, na_position="last")[kolumny],
-                  procenty_minus=["Wobec zwykłej"], procenty_plus=["Taniej niż regularnie"]),
+                  procenty_minus=["Wobec zwykłej", "Wobec regularnej"]),
         hide_index=True, width="stretch", height=620,
         column_config={
             "Marka": st.column_config.TextColumn(pinned=True),
@@ -495,7 +496,8 @@ with zakladka_z:
                                        "plus: drożej"),
             "Dni średniej": st.column_config.NumberColumn(format="%d", help="Z ilu dni jest średnia na co dzień"),
             "Wariantów": st.column_config.NumberColumn(format="%d"),
-            "Taniej niż regularnie": st.column_config.NumberColumn("Taniej niż reg.", format="%.0f%%"),
+            "Wobec regularnej": st.column_config.NumberColumn(
+                format="%+.0f%%", help="Dzisiejsza cena wobec ceny regularnej; minus: taniej, plus: drożej"),
             "Link": st.column_config.LinkColumn("Link", display_text="otwórz"),
             "Ocena (1–5)": st.column_config.NumberColumn("Ocena", format="%d ★"),
             "Średnica": st.column_config.NumberColumn("Średnica", format="%.1f mm"),
@@ -615,13 +617,15 @@ KOLUMNY_REKORDU = {"Najniższa cena teraz": FORMAT_ZL, "Cena regularna": FORMAT_
                        "Ta oferta wcześniej", format="%.0f zł",
                        help="Najwyższa cena, jaką miała dzisiejsza najtańsza oferta (ten sam sklep i link)"),
                    "Wcześniej najniżej": st.column_config.NumberColumn(
-                       "Wcześniej najmniej", format="%.0f zł",
+                       "Wcześniej najniżej", format="%.0f zł",
                        help="Najniższa cena w dowolnym sklepie przed dniem ostatniego sprawdzenia"),
                    "Kiedy droższa": st.column_config.DateColumn(
                        format="DD.MM.YYYY", help="Pierwszy dzień ceny z kolumny „Ta oferta wcześniej”"),
-                   "Spadek": st.column_config.NumberColumn("Spadek", format="%.1f%%",
-                                                           help="O ile dzisiejsza najtańsza oferta była wcześniej droższa"),
-                   "Taniej niż regularnie": st.column_config.NumberColumn("Taniej niż reg.", format="%.0f%%"),
+                   "Spadek": st.column_config.NumberColumn(
+                       "Spadek", format="%.1f%%",
+                       help="O ile procent dzisiejsza cena jest niższa od „Ta oferta wcześniej”"),
+                   "Wobec regularnej": st.column_config.NumberColumn(
+                       format="%+.0f%%", help="Dzisiejsza cena wobec ceny regularnej; minus: taniej, plus: drożej"),
                    "Link": st.column_config.LinkColumn(display_text="otwórz")}
 
 with zakladka_n:
@@ -647,9 +651,9 @@ with zakladka_n:
         else:
             st.dataframe(
                 pokoloruj(rekordy[["Marka", "Model", "Najniższa cena teraz", "Rekord", "Spadek", "Ta oferta wcześniej",
-                                   "Kiedy droższa", "Wcześniej najniżej", "Cena regularna", "Taniej niż regularnie",
+                                   "Kiedy droższa", "Wcześniej najniżej", "Cena regularna", "Wobec regularnej",
                                    "Opinia", "Sklep", "Dostępność", "Link", "Wariant (numer)"]],
-                          procenty_plus=["Spadek", "Taniej niż regularnie"], slowa={"Rekord": KOLORY_REKORDU}),
+                          procenty_plus=["Spadek"], procenty_minus=["Wobec regularnej"], slowa={"Rekord": KOLORY_REKORDU}),
                 hide_index=True, width="stretch", column_config=KOLUMNY_REKORDU)
 
         with st.expander("Warianty w najniższej cenie w historii"):
