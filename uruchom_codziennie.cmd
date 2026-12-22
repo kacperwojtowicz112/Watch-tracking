@@ -3,7 +3,7 @@ rem Uruchamiane codziennie o 12:00 przez Harmonogram zadan Windows (zadanie "Por
 rem Okno mozna zamknac albo przerwac Ctrl+C - skrypt zapisuje to, co juz sprawdzil.
 rem Slad kazdego uruchomienia: logi\przebiegi.txt (linie "Harmonogram" dopisuje ten plik, reszte skrypt).
 rem Po udanym przebiegu historia_cen.xlsx idzie na GitHuba (commit + push), a aplikacja online sama sie odswieza.
-rem Zadanie startuje o 12:00, 16:00 i 20:00 (zapas, gdy np. tryb gry Avasta wylaczy je na czas gry).
+rem Zadanie startuje o 12:00 (od 22.12.2026 tylko wtedy; wczesniej takze 16:00 i 20:00 jako zapas).
 rem Po udanym przebiegu data trafia do logi\ostatni_udany.txt i kolejne starty tego dnia od razu sie koncza.
 cd /d "%~dp0"
 title Porownywarka cen zegarkow
