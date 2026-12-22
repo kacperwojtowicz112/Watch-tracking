@@ -126,6 +126,11 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 - `aplikacja/app.py` tylko czyta historia_cen.xlsx z folderu głównego przez openpyxl (`st.cache_data`, kluczem jest chwila zmiany pliku).
 - Aplikacja leży w osobnym folderze z własnym `aplikacja/requirements.txt` (wersje przypięte: streamlit 1.68.0, pandas 3.1.2, openpyxl 3.1.5), bo Streamlit Community Cloud szuka listy bibliotek najpierw obok pliku aplikacji. Główny `requirements.txt` jest dla skryptu.
 - Publikacja online robi użytkownik: share.streamlit.io, repo Watch-tracking, gałąź main, plik `aplikacja/app.py`. Repozytorium jest publiczne (`git ls-remote` działa bez logowania), więc aplikacja też będzie publiczna. Dane online zmieniają się po pushu historia_cen.xlsx.
+- Średnia na co dzień (od 22.12.2026, prośba użytkownika: cena regularna nie mówi, za ile zegarek kupuje się „na co dzień”), funkcja `srednia_na_co_dzien`:
+  - Dla każdego dnia z ostatnich `DNI_SREDNIEJ` (30) dni najniższa cena kupna modelu (dostępny / nie podano); okres Od-Do liczy się do każdego dnia, który obejmuje. Średnia z tych dziennych minimów; dni bez oferty pomijane.
+  - Kolumny w zakładce Zegarki zaraz po cenie teraz: „Średnia na co dzień”, „Taniej niż zwykle” (%, minus = drożej niż zwykle), dalej „Dni średniej”; także metryka w Szczegółach modelu i opcje sortowania.
+  - Kolumna Excela „Średnia cena w historii” zniknęła z tabeli: uśrednia wszystkie warianty i sklepy (ważone liczbą sprawdzeń), więc dla modeli z drogimi wariantami jest zawyżona.
+  - Pierwsze dni (16-18.12, mniej sklepów) i dzień 18.12 w zegarek.net trochę zawyżają średnią; z czasem to się rozmyje.
 - Najniżej w historii (od 22.12.2026), funkcje `wczesniejsze_ceny` i `najnizej_w_historii`:
   - Model trafia tu, gdy Najniższa cena teraz ≤ Najniższa cena w historii + 0,5 zł (kolumny z arkusza Zegarki; dla wariantów z Warianty).
   - Rekord: „nowe minimum”, gdy cena jest o co najmniej `PROG_TANIEJ` (1%) niższa od najniższej ceny z okresów zaczętych przed dniem ostatniego sprawdzenia; inaczej „równe minimum”. Bez wcześniejszych cen: „pierwsza cena”.

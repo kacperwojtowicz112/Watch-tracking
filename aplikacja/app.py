@@ -226,6 +226,32 @@ def wczesniejsze_ceny(chwila_zmiany, _historia, _warianty):
     return wynik
 
 
+DNI_SREDNIEJ = 30
+
+
+@st.cache_data(show_spinner=False)
+def srednia_na_co_dzien(chwila_zmiany, _historia, _warianty, dni=DNI_SREDNIEJ):
+    """Za ile model dało się kupić na co dzień: średnia z najniższych cen kupna z każdego dnia ostatnich `dni` dni.
+    Okres Od-Do liczy się do każdego dnia, który obejmuje; dni bez żadnej oferty do kupienia się pomija.
+    Kolumna "Średnia cena w historii" z Excela tego nie mówi: uśrednia wszystkie warianty i sklepy, także drogie."""
+    h = _historia
+    if h.empty:
+        return None
+    h = h[h["Od"].notna() & h["Cena"].notna() & h["Model"].notna()
+          & h["Dostępność"].astype(str).str.lower().isin(KUPNA)].copy()
+    if h.empty:
+        return None
+    h["Do"] = h["Do"].fillna(h["Od"])
+    ostatni = h["Do"].max().normalize()
+    od = ostatni - pd.Timedelta(days=dni - 1)
+    h = h[h["Do"] >= od]
+    h["Rodzina"] = h["Model"].map(dict(zip(_warianty["Model"].astype(str), _warianty["Rodzina"])))
+    h = h.dropna(subset=["Rodzina"])
+    h["dzien"] = [pd.date_range(max(p.normalize(), od), k.normalize()) for p, k in zip(h["Od"], h["Do"])]
+    dzienne = h.explode("dzien").groupby(["Rodzina", "dzien"])["Cena"].min().groupby(level=0)
+    return pd.DataFrame({"Średnia na co dzień": dzienne.mean(), "Dni średniej": dzienne.size()})
+
+
 def wybor(etykieta, wartosci, klucz):
     opcje = sorted({str(v) for v in wartosci if v is not None and str(v).strip() and str(v) != "nan"})
     return st.multiselect(etykieta, opcje, key=klucz, placeholder="wszystkie")
@@ -253,6 +279,11 @@ if not PLIK.exists():
     st.stop()
 
 zegarki, warianty, sklepy, historia = wczytaj(PLIK.stat().st_mtime)
+zwykle = srednia_na_co_dzien(PLIK.stat().st_mtime, historia, warianty)
+if zwykle is None:
+    zwykle = pd.DataFrame(columns=["Średnia na co dzień", "Dni średniej"], dtype=float)
+zegarki = zegarki.join(zwykle, on="Rodzina")
+zegarki["Taniej niż zwykle"] = (1 - zegarki["Najniższa cena teraz"] / zegarki["Średnia na co dzień"]) * 100
 
 
 # --- panel boczny: filtry zegarków ---------------------------------------------------
@@ -330,19 +361,28 @@ zakladka_z, zakladka_zm, zakladka_n, zakladka_m, zakladka_w, zakladka_s = st.tab
 FORMAT_ZL = st.column_config.NumberColumn(format="%.0f zł")
 
 with zakladka_z:
-    sortowanie = st.selectbox("Sortuj według", ["Najniższa cena teraz", "Taniej niż regularnie", "Ocena (1–5)",
-                                                "Cena regularna", "Marka", "Średnica"], key="sort")
-    rosnaco = sortowanie in ("Najniższa cena teraz", "Cena regularna", "Marka", "Średnica")
-    kolumny = ["Marka", "Model", "Najniższa cena teraz", "Cena regularna", "Taniej niż regularnie", "Opinia", "Sklep",
-               "Dostępność", "Link", "Wariant (numer)", "Ocena (1–5)", "Styl", "Mechanizm", "Średnica",
-               "Najniższa cena w historii", "Średnia cena w historii", "Wariantów", "Śledzony",
+    sortowanie = st.selectbox("Sortuj według", ["Najniższa cena teraz", "Taniej niż zwykle", "Taniej niż regularnie",
+                                                "Średnia na co dzień", "Ocena (1–5)", "Cena regularna", "Marka",
+                                                "Średnica"], key="sort")
+    rosnaco = sortowanie in ("Najniższa cena teraz", "Średnia na co dzień", "Cena regularna", "Marka", "Średnica")
+    dni_historii = int(zwykle["Dni średniej"].max()) if len(zwykle) else 0
+    st.caption(f"„Średnia na co dzień”: średnia z najniższych cen, za które model dało się kupić w kolejnych dniach "
+               f"(ostatnie {DNI_SREDNIEJ} dni; teraz najwyżej z {dni_historii} dni). „Taniej niż zwykle”: o ile "
+               "dzisiejsza cena jest niższa od tej średniej; minus znaczy, że dziś jest drożej niż zwykle.")
+    kolumny = ["Marka", "Model", "Najniższa cena teraz", "Średnia na co dzień", "Taniej niż zwykle", "Cena regularna",
+               "Taniej niż regularnie", "Opinia", "Sklep", "Dostępność", "Link", "Wariant (numer)", "Ocena (1–5)",
+               "Styl", "Mechanizm", "Średnica", "Najniższa cena w historii", "Dni średniej", "Wariantów", "Śledzony",
                "Ostatnie sprawdzenie", "Uzasadnienie opinii", "Dlaczego warto / uwagi"]
     st.dataframe(
         wynik.sort_values(sortowanie, ascending=rosnaco, na_position="last")[kolumny],
         hide_index=True, width="stretch", height=620,
         column_config={
-            "Najniższa cena teraz": FORMAT_ZL, "Cena regularna": FORMAT_ZL,
-            "Najniższa cena w historii": FORMAT_ZL, "Średnia cena w historii": FORMAT_ZL,
+            "Najniższa cena teraz": FORMAT_ZL, "Cena regularna": FORMAT_ZL, "Najniższa cena w historii": FORMAT_ZL,
+            "Średnia na co dzień": st.column_config.NumberColumn(
+                format="%.0f zł", help="Średnia z najniższych cen kupna z każdego dnia (ostatnie 30 dni)"),
+            "Taniej niż zwykle": st.column_config.NumberColumn(
+                format="%.0f%%", help="Dzisiejsza cena wobec średniej na co dzień; minus: drożej niż zwykle"),
+            "Dni średniej": st.column_config.NumberColumn(format="%d", help="Z ilu dni jest średnia na co dzień"),
             "Taniej niż regularnie": st.column_config.NumberColumn("Taniej niż reg.", format="%.0f%%"),
             "Link": st.column_config.LinkColumn("Link", display_text="otwórz"),
             "Ocena (1–5)": st.column_config.NumberColumn("Ocena", format="%d ★"),
@@ -509,9 +549,12 @@ with zakladka_m:
     rodziny = wynik["Rodzina"].tolist() or zegarki["Rodzina"].tolist()
     rodzina = st.selectbox("Model (lista zgodna z filtrami)", rodziny, key="rodzina")
     model = zegarki[zegarki["Rodzina"] == rodzina].iloc[0]
-    a, b, c = st.columns(3)
+    a, d, b, c = st.columns(4)
     a.metric("Najniższa cena teraz", f"{model['Najniższa cena teraz']:,.0f} zł".replace(",", " ")
              if pd.notna(model["Najniższa cena teraz"]) else "brak oferty")
+    d.metric("Średnia na co dzień", f"{model['Średnia na co dzień']:,.0f} zł".replace(",", " ")
+             if pd.notna(model["Średnia na co dzień"]) else "–",
+             help=f"Średnia z najniższych cen kupna z każdego dnia (ostatnie {DNI_SREDNIEJ} dni)")
     b.metric("Cena regularna", f"{model['Cena regularna']:,.0f} zł".replace(",", " ")
              if pd.notna(model["Cena regularna"]) else "–")
     c.metric("Najniższa w historii", f"{model['Najniższa cena w historii']:,.0f} zł".replace(",", " ")
