@@ -283,7 +283,7 @@ zwykle = srednia_na_co_dzien(PLIK.stat().st_mtime, historia, warianty)
 if zwykle is None:
     zwykle = pd.DataFrame(columns=["Średnia na co dzień", "Dni średniej"], dtype=float)
 zegarki = zegarki.join(zwykle, on="Rodzina")
-zegarki["Taniej niż zwykle"] = (1 - zegarki["Najniższa cena teraz"] / zegarki["Średnia na co dzień"]) * 100
+zegarki["Wobec zwykłej"] = (zegarki["Najniższa cena teraz"] / zegarki["Średnia na co dzień"] - 1) * 100   # minus: taniej
 
 
 # --- panel boczny: filtry zegarków ---------------------------------------------------
@@ -361,15 +361,16 @@ zakladka_z, zakladka_zm, zakladka_n, zakladka_m, zakladka_w, zakladka_s = st.tab
 FORMAT_ZL = st.column_config.NumberColumn(format="%.0f zł")
 
 with zakladka_z:
-    sortowanie = st.selectbox("Sortuj według", ["Najniższa cena teraz", "Taniej niż zwykle", "Taniej niż regularnie",
+    sortowanie = st.selectbox("Sortuj według", ["Najniższa cena teraz", "Wobec zwykłej", "Taniej niż regularnie",
                                                 "Średnia na co dzień", "Ocena (1–5)", "Cena regularna", "Marka",
                                                 "Średnica"], key="sort")
-    rosnaco = sortowanie in ("Najniższa cena teraz", "Średnia na co dzień", "Cena regularna", "Marka", "Średnica")
+    rosnaco = sortowanie in ("Najniższa cena teraz", "Wobec zwykłej", "Średnia na co dzień", "Cena regularna", "Marka",
+                             "Średnica")
     dni_historii = int(zwykle["Dni średniej"].max()) if len(zwykle) else 0
     st.caption(f"„Średnia na co dzień”: średnia z najniższych cen, za które model dało się kupić w kolejnych dniach "
-               f"(ostatnie {DNI_SREDNIEJ} dni; teraz najwyżej z {dni_historii} dni). „Taniej niż zwykle”: o ile "
-               "dzisiejsza cena jest niższa od tej średniej; minus znaczy, że dziś jest drożej niż zwykle.")
-    kolumny = ["Marka", "Model", "Najniższa cena teraz", "Średnia na co dzień", "Taniej niż zwykle", "Cena regularna",
+               f"(ostatnie {DNI_SREDNIEJ} dni; teraz najwyżej z {dni_historii} dni). „Wobec zwykłej”: dzisiejsza cena "
+               "w porównaniu z tą średnią; minus znaczy, że dziś jest taniej niż zwykle, plus - drożej.")
+    kolumny = ["Marka", "Model", "Najniższa cena teraz", "Średnia na co dzień", "Wobec zwykłej", "Cena regularna",
                "Taniej niż regularnie", "Opinia", "Sklep", "Dostępność", "Link", "Wariant (numer)", "Ocena (1–5)",
                "Styl", "Mechanizm", "Średnica", "Najniższa cena w historii", "Dni średniej", "Wariantów", "Śledzony",
                "Ostatnie sprawdzenie", "Uzasadnienie opinii", "Dlaczego warto / uwagi"]
@@ -380,8 +381,9 @@ with zakladka_z:
             "Najniższa cena teraz": FORMAT_ZL, "Cena regularna": FORMAT_ZL, "Najniższa cena w historii": FORMAT_ZL,
             "Średnia na co dzień": st.column_config.NumberColumn(
                 format="%.0f zł", help="Średnia z najniższych cen kupna z każdego dnia (ostatnie 30 dni)"),
-            "Taniej niż zwykle": st.column_config.NumberColumn(
-                format="%.0f%%", help="Dzisiejsza cena wobec średniej na co dzień; minus: drożej niż zwykle"),
+            "Wobec zwykłej": st.column_config.NumberColumn(
+                format="%+.0f%%", help="Dzisiejsza cena wobec średniej na co dzień; minus: taniej niż zwykle, "
+                                       "plus: drożej"),
             "Dni średniej": st.column_config.NumberColumn(format="%d", help="Z ilu dni jest średnia na co dzień"),
             "Taniej niż regularnie": st.column_config.NumberColumn("Taniej niż reg.", format="%.0f%%"),
             "Link": st.column_config.LinkColumn("Link", display_text="otwórz"),

@@ -128,7 +128,7 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 - Publikacja online robi użytkownik: share.streamlit.io, repo Watch-tracking, gałąź main, plik `aplikacja/app.py`. Repozytorium jest publiczne (`git ls-remote` działa bez logowania), więc aplikacja też będzie publiczna. Dane online zmieniają się po pushu historia_cen.xlsx.
 - Średnia na co dzień (od 22.12.2026, prośba użytkownika: cena regularna nie mówi, za ile zegarek kupuje się „na co dzień”), funkcja `srednia_na_co_dzien`:
   - Dla każdego dnia z ostatnich `DNI_SREDNIEJ` (30) dni najniższa cena kupna modelu (dostępny / nie podano); okres Od-Do liczy się do każdego dnia, który obejmuje. Średnia z tych dziennych minimów; dni bez oferty pomijane.
-  - Kolumny w zakładce Zegarki zaraz po cenie teraz: „Średnia na co dzień”, „Taniej niż zwykle” (%, minus = drożej niż zwykle), dalej „Dni średniej”; także metryka w Szczegółach modelu i opcje sortowania.
+  - Kolumny w zakładce Zegarki zaraz po cenie teraz: „Średnia na co dzień”, „Wobec zwykłej” (% ze znakiem; minus = taniej niż zwykle, tak chciał użytkownik; sortowanie rosnąco, czyli okazje na górze), dalej „Dni średniej”; także metryka w Szczegółach modelu i opcje sortowania.
   - Kolumna Excela „Średnia cena w historii” zniknęła z tabeli: uśrednia wszystkie warianty i sklepy (ważone liczbą sprawdzeń), więc dla modeli z drogimi wariantami jest zawyżona.
   - Pierwsze dni (16-18.12, mniej sklepów) i dzień 18.12 w zegarek.net trochę zawyżają średnią; z czasem to się rozmyje.
 - Najniżej w historii (od 22.12.2026), funkcje `wczesniejsze_ceny` i `najnizej_w_historii`:
