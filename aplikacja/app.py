@@ -282,7 +282,7 @@ def wczesniejsze_ceny(chwila_zmiany, _historia, _warianty):
     dzis = h["Do"].max().normalize()
     h["Rodzina"] = h["Model"].map(dict(zip(_warianty["Model"].astype(str), _warianty["Rodzina"])))
     najdrozej = h.loc[h.groupby("Link")["Cena"].idxmax()].set_index("Link")
-    wynik = {"Link": pd.DataFrame({"Ta oferta wcześniej": najdrozej["Cena"], "Kiedy droższa": najdrozej["Od"].dt.normalize()})}
+    wynik = {"Link": pd.DataFrame({"Ta oferta wcześniej": najdrozej["Cena"]})}     # tylko do liczenia Spadku
     przed = h[h["Od"] < dzis]           # okresy zaczęte przed tym dniem: te ceny były już wcześniej
     for klucz in ("Rodzina", "Model"):
         wynik[klucz] = przed.dropna(subset=[klucz]).groupby(klucz)["Cena"].min().rename("Wcześniej najniżej").to_frame()
@@ -613,17 +613,13 @@ def najnizej_w_historii(tabela, klucz, wczesniej, tylko_tansze):
 
 
 KOLUMNY_REKORDU = {"Najniższa cena teraz": FORMAT_ZL, "Cena regularna": FORMAT_ZL,
-                   "Ta oferta wcześniej": st.column_config.NumberColumn(
-                       "Ta oferta wcześniej", format="%.0f zł",
-                       help="Najwyższa cena, jaką miała dzisiejsza najtańsza oferta (ten sam sklep i link)"),
                    "Wcześniej najniżej": st.column_config.NumberColumn(
                        "Wcześniej najniżej", format="%.0f zł",
                        help="Najniższa cena w dowolnym sklepie przed dniem ostatniego sprawdzenia"),
-                   "Kiedy droższa": st.column_config.DateColumn(
-                       format="DD.MM.YYYY", help="Pierwszy dzień ceny z kolumny „Ta oferta wcześniej”"),
                    "Spadek": st.column_config.NumberColumn(
                        "Spadek", format="%.1f%%",
-                       help="O ile procent dzisiejsza cena jest niższa od „Ta oferta wcześniej”"),
+                       help="O ile procent dzisiejsza najtańsza oferta (ten sam sklep i link) była wcześniej droższa, "
+                            "licząc od jej najwyższej ceny"),
                    "Wobec regularnej": st.column_config.NumberColumn(
                        format="%+.0f%%", help="Dzisiejsza cena wobec ceny regularnej; minus: taniej, plus: drożej"),
                    "Link": st.column_config.LinkColumn(display_text="otwórz")}
@@ -650,9 +646,9 @@ with zakladka_n:
             st.info("Żaden model nie spełnia warunków.")
         else:
             st.dataframe(
-                pokoloruj(rekordy[["Marka", "Model", "Najniższa cena teraz", "Rekord", "Spadek", "Ta oferta wcześniej",
-                                   "Kiedy droższa", "Wcześniej najniżej", "Cena regularna", "Wobec regularnej",
-                                   "Opinia", "Sklep", "Dostępność", "Link", "Wariant (numer)"]],
+                pokoloruj(rekordy[["Marka", "Model", "Najniższa cena teraz", "Rekord", "Spadek", "Wcześniej najniżej",
+                                   "Cena regularna", "Wobec regularnej", "Opinia", "Sklep", "Dostępność", "Link",
+                                   "Wariant (numer)"]],
                           procenty_plus=["Spadek"], procenty_minus=["Wobec regularnej"], slowa={"Rekord": KOLORY_REKORDU}),
                 hide_index=True, width="stretch", column_config=KOLUMNY_REKORDU)
 
@@ -662,8 +658,7 @@ with zakladka_n:
             st.caption(f"{len(w_rek)} wariantów" + (f" (z ceną równą najniższej w historii: {w_wszystkie})" if tylko_tansze else ""))
             st.dataframe(
                 pokoloruj(w_rek[["Rodzina", "Model", "Nazwa", "Najniższa cena teraz", "Rekord", "Spadek",
-                                 "Ta oferta wcześniej", "Kiedy droższa", "Najtańszy sklep", "Dostępność", "Link",
-                                 "Cena regularna"]],
+                                 "Najtańszy sklep", "Dostępność", "Link", "Cena regularna"]],
                           procenty_plus=["Spadek"], slowa={"Rekord": KOLORY_REKORDU}),
                 hide_index=True, width="stretch",
                 column_config={"Rodzina": "Model", "Model": "Numer", **KOLUMNY_REKORDU})

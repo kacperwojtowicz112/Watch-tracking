@@ -134,7 +134,7 @@ python porownaj_zegarki.py --zapisz      # przepisuje ceny z ceny.db do Excela, 
 - Najniżej w historii (od 22.12.2026), funkcje `wczesniejsze_ceny` i `najnizej_w_historii`:
   - Model trafia tu, gdy Najniższa cena teraz ≤ Najniższa cena w historii + 0,5 zł (kolumny z arkusza Zegarki; dla wariantów z Warianty).
   - Rekord: „nowe minimum”, gdy cena jest o co najmniej `PROG_TANIEJ` (1%) niższa od najniższej ceny z okresów zaczętych przed dniem ostatniego sprawdzenia; inaczej „równe minimum”. Bez wcześniejszych cen: „pierwsza cena”.
-  - Domyślny filtr: nowe minima i oferty, które same (ten sam link) kosztowały wcześniej co najmniej 1% więcej (kolumny „Ta oferta wcześniej”, „Kiedy droższa”).
+  - Domyślny filtr: nowe minima i oferty, które same (ten sam link) kosztowały wcześniej co najmniej 1% więcej (najwyższa cena tego linku w historii, liczona w `wczesniejsze_ceny` jako „Ta oferta wcześniej”; widać ją tylko jako „Spadek”). Kolumny „Ta oferta wcześniej” i „Kiedy droższa” użytkownik kazał usunąć z tabel 22.12.
   - Odrzucone podejścia: „% średniej” z Zegarki porównuje najtańszy wariant ze średnią wszystkich wariantów (Balticus Stardust wychodził 33% „poniżej średniej”, choć nie potaniał); dzienne minimum modelu zawyżały pierwsze dni, gdy sprawdzano mniej sklepów.
   - 22.12 wszystkie modele z obniżką brały się z dnia 18.12 w zegarek.net (patrz Sklepy).
 - Naprawione 22.12: strona sklepu „na stronie”, która była stroną wariantu z listy, a przestała podawać jego numer (albo pokazuje inny zegarek), dostawała w `ceny.db` klucz "" bez wiersza w Historii. Excel liczył dobrze, ale Historia pamiętała ostatnią cenę jako dostępną (wkruk.pl: Seiko SNE575P1 2090 zł, SSC961P1 3400 zł, Maurice Lacroix AI1108 4990 zł). Teraz `sprawdz_strony` zapisuje ją pod starym numerem (`poprzedni`) jako „link nieaktualny” z uwagą „sprawdź ręcznie”. Trzem zgubionym ofertom przywrócono klucz w `ceny.db` (kopia: scratchpad `diag\ceny_przed_naprawa_kluczy.db`) i sprawdzono je 22.12 13:15: wszystkie trzy nie mają już numeru. Po tym aplikacja zgadza się z kolumną Najniższa cena teraz dla wszystkich modeli.
@@ -200,7 +200,7 @@ Sprawdzane (28):
 
 | Sklep | Uwagi |
 |---|---|
-| zegarek.net | 1. miejsce Opineo 2026, Ceneo 4,9/5. 18.12 wieczorem 92 ze 101 sprawdzonych ofert miało wyższą cenę niż przed i po (np. Orient Star M42 8100 zamiast 6196 zł): jednodniowe zdjęcie promocji albo błąd odczytu; w Historii zostawione, w aplikacji widać to w kolumnie „Kiedy droższa” |
+| zegarek.net | 1. miejsce Opineo 2026, Ceneo 4,9/5. 18.12 wieczorem 92 ze 101 sprawdzonych ofert miało wyższą cenę niż przed i po (np. Orient Star M42 8100 zamiast 6196 zł): jednodniowe zdjęcie promocji albo błąd odczytu; w Historii zostawione; w „Najniżej w historii” daje większość „równych minimów” ze Spadkiem (powrót do zwykłej ceny, nie obniżka) |
 | happytime.com.pl | od 22.12.2026; HAPPY TIME, Kraków (NIP 6782851866); opinii w sieci brak. Ceny z list kategorii (patrz niżej) |
 | zegarki.pl | od 19.12.2026; mapa strony z numerami (266 wariantów z listy); niezależnych opinii nie znaleziono |
 | zegarownia.pl | Ceneo 4,6/5; bez mapy strony, wyszukiwarka zabroniona, ceny z list |
