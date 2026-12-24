@@ -12,7 +12,7 @@ Sprawdzanie (szczegóły w ceny_bazy.py) można przerwać klawiszami Ctrl+C; nas
 od stron, których jeszcze nie sprawdzono albo sprawdzono najdawniej.
 
 Wyniki są w pliku historia_cen.xlsx:
-  Zegarki   - zegarki z listy "Zegarki męskie 500-10 000 zł" (jeden wiersz to model, np. Tissot PRX 40 Powermatic 80)
+  Zegarki   - zegarki z listy "Zegarki męskie do 2000 zł" (jeden wiersz to model, np. Tissot PRX 40 Powermatic 80)
               i dawni kandydaci. Skrypt dopisuje najniższą dzisiejszą cenę spośród wariantów modelu i opinię,
               czy jest jej wart (zasady w opinie.py). "tak" w kolumnie Śledzony: sprawdzany jako pierwszy.
   Warianty  - numery katalogowe każdego modelu (kolory, paski, bransolety) z ceną w każdym sklepie.
@@ -108,7 +108,7 @@ KOMUNIKATY_BRAKU = (
 # Arkusze i kolumny pliku Excel (kolejność kolumn można zmienić w Excelu - skrypt szuka po nagłówkach)
 ZEGARKI, WARIANTY, SKLEPY, HISTORIA = "Zegarki", "Warianty", "Sklepy", "Historia"
 KOL_UZYTKOWNIKA = ["Marka", "Model", "Cena regularna", "Ocena (1–5)", "Werdykt w cenie regularnej", "Styl", "Mechanizm",
-                   "Średnica (mm)", "Źródło ceny", "Dlaczego warto / uwagi"]      # z pliku "Zegarki męskie 500-10 000 zł"
+                   "Średnica (mm)", "Źródło ceny", "Dlaczego warto / uwagi"]      # z pliku "Zegarki męskie do 2000 zł"
 KOL_ZEGARKI = KOL_UZYTKOWNIKA + [
     "Najniższa cena teraz", "Wariant (numer)", "Sklep", "Dostępność", "Link", "Ostatnie sprawdzenie",
     "Najniższa cena w historii", "Najniższa w historii: wariant, sklep i data", "Średnia cena w historii",

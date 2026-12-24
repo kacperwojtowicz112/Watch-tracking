@@ -88,7 +88,7 @@ Wygląd aplikacji (kolory, czcionki) ustawia plik `.streamlit/config.toml`. W ta
 | **Historia** | Wszystkie odczyty cen: od kiedy do kiedy, sklep, cena, dostępność, link. |
 | **Opis listy** | Uwagi do listy zegarków. |
 
-Lista modeli pochodzi z pliku `Zegarki męskie 500–10 000 zł – ceny regularne.xlsx`.
+Lista modeli pochodzi z pliku `Zegarki męskie do 2000 zł – ceny regularne.xlsx`. Są w nim zegarki do 2000 zł, a do 3000 zł tylko te, w których jakość i opinie przewyższają cenę. Od 24.12.2026 ta lista zastąpiła dawną listę 500–10 000 zł, która została w historii repozytorium.
 
 ## Jak to działa
 

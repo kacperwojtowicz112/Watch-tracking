@@ -6,7 +6,17 @@ Kontekst z rozmów z 16-18.12.2026. Użytkownik pisze po polsku, odpowiadaj po p
 
 Użytkownik chce kupić zegarek męski i znaleźć go w najniższej cenie w zaufanym sklepie. Do porównywania cen służy `porownaj_zegarki.py`.
 
-**Stan na teraz (19.12.2026):**
+**Nowa baza (od 24.12.2026, prośba użytkownika: „10k to za dużo”):**
+- Lista: plik `Zegarki męskie do 2000 zł – ceny regularne.xlsx` (98 modeli, ten sam układ co dawny plik). Zastąpił `Zegarki męskie 500–10 000 zł – ceny regularne.xlsx`, który usunięto z folderu (jest w historii git).
+- Zasada: zwykła cena w sklepach („Średnia na co dzień” z aplikacji) do 2000 zł; do 3000 zł tylko ocena co najmniej 4, bo użytkownik pozwolił na droższe, „jeśli jakość i opinie przewyższają cenę”.
+- Zostały 42 dawne modele (z ich wariantami i historią). Usunięte 77: wszystko powyżej 3000 zł; modele 2000-3000 zł z oceną 3 (Seiko Solar Diver SNE, Brew Metric, Błonie Zodiak, Presage Cocktail GMT, Balticus Stardust; pierwsze cztery wróciły w drugiej partii); MoonSwatch i Scuba Fifty Fathoms (tylko w salonach Swatch); Victorinox FieldForce GMT i Henry Archer Nordsø (bez cen); Hamilton PSR (4000 zł). Tissot PRX 40 Powermatic 80 (zwykle ok. 3400 zł) i Orient Star Semi-Skeleton (ok. 3300 zł) odpadły o włos.
+- Nowe 19 (marka, model, warianty): G-Shock DW-5600E, Casio Duro MDV-106/107, Edifice EFR-S108D, G-Shock GM-2100, Citizen NH8350/NH8390, Seiko Classic Automatic SRPH, Seiko Prospex Monster SRPD25/27/29, King Turtle SRPE03-09, Orient Mako II / Ray II FAA02, Orient Sun and Moon RA-AK00, Timex Weekender, Waterbury (Traditional / Classic), Marlin Automatic, Tissot T-Classic Tradition T063.610, Gentleman Quartz T127.410, Hamilton Khaki Field Quartz, Atlantic Worldmaster (bez chronografów), Spinnaker Fleuss SP-5055, Traser P67 Officer Pro. Ocena, werdykt, cena regularna i opis to szacunek Claude'a (z wiedzy, nie z cennika); źródło ceny „Sklepy PL” albo „Szacunek”.
+- Warianty nowych modeli (387) wyciągnięte z zapamiętanych map sklepów (`mapy_sklepow/`), bez nowych zapytań: wzorzec adresu i numeru dla każdej rodziny, filtry nazw (np. Sun and Moon bez Defendera, Waterbury bez Ace, Metropolitan i GMT), duplikaty po `klucz_modelu`. Skrypty jednorazowe w scratchpadzie `nowa_baza\` (`rodziny.py`, `wydobadz.py`, `buduj.py`), tam też kopia plików sprzed zmiany (`kopia\`).
+- Odrzucone przy wyborze: Victorinox FieldForce i Timex Expedition Scout (adresy w sklepach mają same numery, nie da się pewnie przypisać wariantów); Błonie (sklepy podają nazwy zamiast numerów); Pulsar, Festina, Adriatica (marki popularne/modowe); Vostok (Rosja). Lorus doszedł w drugiej partii (tylko automaty RL4 z mechanizmem Seiko).
+- Historia: zostały tylko wiersze wariantów z nowej listy (z 6117 do 3091). `ceny.db` bez zmian, bo zna już strony sklepów „na stronie” z numerami.
+- Druga partia (ten sam dzień, prośba: „około 100, chcę mieć duży wybór”), skrypt `dopisz.py`, kopia stanu przed nią w `kopia2\`: 33 nowe modele (Casio Vintage A168/A158 i A700W, Royale AE-1200WH, G-Shock GW-B5600, GM-5600 i GX-56, Edifice ECB-2000, Pro Trek PRW-35/PRG-340, Citizen CA0690/CA0695 i AW1231, Seiko 5 Sports SRPE (40 mm), Presage Style60's SRPG, Prospex „Arnie” SNJ, Orient Defender II i Bambino Open Heart, Timex Marlin Jet Automatic i Waterbury Heritage Automatic, Tissot PRX 35 Quartz, Supersport Chrono, Chrono XL, Carson Premium i Seastar 1000 Chronograph, Bulova Marine Star, Surveyor, Classic Sutton i Precisionist, Atlantic Seahunter i Seaflight, Traser P67 SuperSub i P96, Lorus Sports Automatic RL4, Mondaine SBB Classic/Evo2, Xicorr). Wróciły 4 modele 2000-3000 zł z oceną 3, z wariantami i historią z kopii (Seiko Solar Diver SNE, Brew Metric, Błonie Zodiak, Presage Cocktail GMT). Tissot PR 100 i Everytime Gent dostały wszystkie warianty linii (T150.410, T143.410; nazwy modeli bez numeru wariantu). Duże rodziny przycięte do wariantów z co najmniej 2 sklepów (albo 12 najpopularniejszych), żeby przebieg nie urósł za bardzo: Warianty 789 -> 1292 (dawna baza 988, przebieg ok. 43 min). Odrzucone: Certina DS-8 i Luminox (adresy bez pewnych numerów). PRX 35 zostało w całości, choć sklepy nazywają część wariantów „lady” (model unisex).
+
+**Stan sprzed nowej bazy (19.12.2026):**
 - Od 18.12.2026, na prośbę użytkownika, cały projekt opiera się **tylko** na zegarkach z jego pliku `Zegarki męskie 500–10 000 zł – ceny regularne.xlsx` (110 modeli; plik leży w folderze projektu). Dawna Baza ok. 37 tys. zegarków została usunięta, bo sprawdzanie trwało za długo. 19.12.2026 folder `archiwum/` (stary kod, stara baza i Excel) trafił do Kosza Windows, a z `ceny.db` usunięto wiersze zegarków spoza listy (z 58 do 3 MB, wynik w Excelu bez zmian).
 - Do listy dopisano 8 dawnych kandydatów z rozmowy z 16.12 (lista niżej), więc arkusz Zegarki ma 118 wierszy.
 - Użytkownik nie wybrał jeszcze modelu.
@@ -30,12 +40,12 @@ Projekt leży w `Desktop\projekt\Watch-tracking`, czyli w repozytorium git użyt
 
 - Zegarek męski, na co dzień, ale dobrze wyglądający z eleganckim ubraniem.
 - Dobre opinie, dobra jakość, w miarę prestiżowa marka.
-- Budżet: najpierw 500-600 zł, potem 1000-1500 zł. Lista z 18.12 obejmuje 550-13 700 zł (cena regularna).
+- Budżet: najpierw 500-600 zł, potem 1000-1500 zł. Lista z 18.12 obejmowała 550-13 700 zł (cena regularna). Od 24.12.2026: do 2000 zł, wyjątkowo do 3000 zł (patrz „Nowa baza”).
 - Tylko sprawdzone, wiarygodne sklepy.
 
 ## Lista zegarków użytkownika
 
-Plik `Zegarki męskie 500–10 000 zł – ceny regularne.xlsx`, arkusz Zegarki. Wiersze 1-3 to tytuł i uwagi, nagłówek jest w wierszu 5, a 110 modeli w wierszach 6-115.
+Od 24.12.2026 plik `Zegarki męskie do 2000 zł – ceny regularne.xlsx` (98 modeli w wierszach 6-103, posortowane po cenie regularnej); wcześniej `Zegarki męskie 500–10 000 zł – ceny regularne.xlsx` (110 modeli). Arkusz Zegarki: wiersze 1-3 to tytuł i uwagi, nagłówek jest w wierszu 5. Opisy poniżej (dawni kandydaci, PSR, modele bez wariantów) dotyczą głównie dawnej listy; z kandydatów zostali wszyscy, PSR odpadł.
 
 Kolumny: Marka, Model, Cena regularna, Ocena (1–5), Werdykt w cenie regularnej, Styl, Mechanizm, Średnica (mm), Źródło ceny, Dlaczego warto / uwagi. Werdykt, Styl i Źródło ceny mają listy rozwijane (arkusz Dropdown options).
 
