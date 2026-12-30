@@ -55,6 +55,11 @@ from urllib.parse import quote, unquote, urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
+try:    # certyfikaty z Windows: antywirus skanujący HTTPS (np. Avast) podpisuje strony własnym certyfikatem
+    import truststore
+    truststore.inject_into_ssl()
+except ImportError:
+    pass
 from openpyxl import load_workbook
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
@@ -69,6 +74,17 @@ PLIK_KURSOW = FOLDER / "kursy.json"          # ostatnie kursy walut z NBP
 
 PRZERWA = 3              # sekundy między wejściami na ten sam sklep - nie zmniejszaj
 ODMOWA_DNI = 2           # tak długo nie pytamy sklepu, który zablokował skrypt
+# Sklepy, które wymagają ostrożniejszego tempa (przerwy można tu wydłużać, nigdy skracać poniżej PRZERWA).
+# zegarek.net od 25.12.2026 po ok. 125 stronach przestaje na wiele godzin odpowiadać na połączenia z naszego
+# adresu IP (wcześniej 213-238 stron dziennie przechodziło). Limit liczy wszystkie zapytania do sklepu
+# w jednym uruchomieniu; reszta stron czeka do następnego dnia (kolejka zaczyna od najdawniej sprawdzonych).
+TEMPO_SKLEPOW = {"zegarek.net": {"przerwa": 8, "limit": 110}}
+# Shopify liczy zapytania z jednego adresu łącznie dla wszystkich swoich sklepów. Te sklepy idą wspólną kolejką
+# od pierwszego zapytania (bez tego pierwsze zapytania szły naraz i 29.12.2026 trzy sklepy dały kod 429
+# w tej samej minucie). Inne sklepy na Shopify skrypt rozpoznaje po nagłówkach odpowiedzi.
+SKLEPY_SHOPIFY = {"timex.eu", "www.brew-watches.com", "brew-watches.com", "henryarcher.com", "alpinawatches.com",
+                  "balticus-watches.com", "doxawatches.com"}
+PRZERWA_SHOPIFY = 10     # sekundy między zapytaniami do wszystkich sklepów Shopify razem
 MAKS_WIERSZY = 1_000_000 # arkusz Excela mieści 1 048 576 wierszy; potem zaczynamy nowy: Historia 2, Historia 3...
 MAKS_WYBRANYCH = 100     # najwięcej wariantów sprawdzanych naraz z nazwy
 CZEKAJ_NA_EXCEL = 60     # minuty: tyle skrypt czeka na zamknięcie pliku w Excelu, zanim zrezygnuje z zapisu
@@ -135,6 +151,10 @@ class LinkNieaktualny(ValueError):
 
 class SklepOdmawia(ValueError):
     """Sklep zablokował skrypt (kod 401, 403 albo 429). Nie pytamy go ponownie przez ODMOWA_DNI."""
+
+
+class LimitZapytan(ValueError):
+    """Wyczerpany limit zapytań do sklepu w tym uruchomieniu (TEMPO_SKLEPOW). To nie odmowa sklepu."""
 
 
 # --- waluty ------------------------------------------------------------------
@@ -467,7 +487,19 @@ def zapisz_odmowe(sklep, kod):
 # bo Shopify liczy zapytania z jednego adresu łącznie dla wszystkich swoich sklepów.
 ZAMEK_PRZERW = threading.Lock()
 OSTATNIO = {}           # host albo "shopify" -> chwila ostatniego zapytania
-NA_SHOPIFY = set()      # hosty, które odpowiedziały nagłówkiem Shopify
+NA_SHOPIFY = set(SKLEPY_SHOPIFY)    # hosty na Shopify: znane z góry i te, które odpowiedziały nagłówkiem Shopify
+ZAPYTANIA = {}          # domena -> liczba zapytań w tym uruchomieniu (dla limitów z TEMPO_SKLEPOW)
+
+
+def przerwa_sklepu(url):
+    return max(PRZERWA, TEMPO_SKLEPOW.get(domena(url), {}).get("przerwa", 0))
+
+
+def limit_wyczerpany(nazwa):
+    """Czy sklep (domena) wyczerpał limit zapytań z TEMPO_SKLEPOW w tym uruchomieniu."""
+    limit = TEMPO_SKLEPOW.get(nazwa, {}).get("limit")
+    with ZAMEK_PRZERW:
+        return limit is not None and ZAPYTANIA.get(nazwa, 0) >= limit
 
 
 def jest_shopify(odp):
@@ -484,8 +516,10 @@ class Pobieracz:
         adres = urlparse(url).netloc
         kolejki = {adres, "shopify"} if adres in NA_SHOPIFY else {adres}
         with ZAMEK_PRZERW:                  # rezerwacja chwili zapytania w kolejce
-            start = max([time.monotonic()] + [OSTATNIO.get(k, 0) + przerwa for k in kolejki])
+            start = max([time.monotonic()] + [OSTATNIO.get(k, 0) + (max(przerwa, PRZERWA_SHOPIFY) if k == "shopify"
+                                                                     else przerwa) for k in kolejki])
             OSTATNIO.update(dict.fromkeys(kolejki, start))
+            ZAPYTANIA[domena(url)] = ZAPYTANIA.get(domena(url), 0) + 1
         time.sleep(max(0.0, start - time.monotonic()))
         try:
             odp = self.sesja.get(url, timeout=timeout)
@@ -521,10 +555,13 @@ class Pobieracz:
         """Odpowiedź sklepu. Przy odmowie lub braku strony zgłasza ValueError z wyjaśnieniem."""
         if domena(url) in odmowy():
             raise SklepOdmawia(odmowy()[domena(url)])
+        if limit_wyczerpany(domena(url)):
+            raise LimitZapytan(f"limit {TEMPO_SKLEPOW[domena(url)]['limit']} zapytań na przebieg wyczerpany, "
+                               "reszta następnym razem")
         reguly = self.robots(url)
         if not reguly.wolno(url):
             raise ValueError("sklep nie pozwala na automaty (robots.txt) - sprawdź ręcznie")
-        odp = self._pobierz(url, max(PRZERWA, reguly.opoznienie), timeout)
+        odp = self._pobierz(url, max(przerwa_sklepu(url), reguly.opoznienie), timeout)
         if odp.status_code in (401, 403, 429):
             raise SklepOdmawia(zapisz_odmowe(domena(url), odp.status_code))
         if odp.status_code in (404, 410):
@@ -701,6 +738,9 @@ def sprawdz_w_sklepie(sklep, wybrane, pobieracz, szukacz, znane, wyniki, klucze)
         if not sprzedaje(sklep, zegarek["producent"]):
             continue
         POSTEP.krok(sklep["domena"])
+        if limit_wyczerpany(sklep["domena"]):
+            POSTEP.zakoncz(sklep["domena"], "limit zapytań, reszta następnym razem")
+            return
         if sklep["domena"] in odmowy():
             zglos_sklep(sklep, ValueError(odmowy()[sklep["domena"]]))
             POSTEP.zakoncz(sklep["domena"], "sklep zablokował skrypt")

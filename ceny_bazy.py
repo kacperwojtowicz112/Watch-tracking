@@ -35,7 +35,8 @@ import baza_zegarkow as baza
 import opinie
 from porownaj_zegarki import (AKCESORIA, BLAD, BRAK, CZEKAJ_NA_EXCEL, DOSTEPNY, FOLDER, FORMAT_CENY, FORMAT_DATY,
                               FORMAT_PROCENT, KOL_SKLEPY, KOL_WARIANTY, KOL_ZEGARKI, NIEAKTUALNY, NIEZNANA, OPINIA, PLIK,
-                              POLA_HISTORII, SKLEPY, WARIANTY, ZEGARKI, LinkNieaktualny, Pobieracz, SklepOdmawia, Szukacz,
+                              POLA_HISTORII, SKLEPY, WARIANTY, ZEGARKI, LimitZapytan, LinkNieaktualny, Pobieracz,
+                              SklepOdmawia, Szukacz, limit_wyczerpany, przerwa_sklepu,
                               domena, dopisz_historie, jako_cena, jako_lista, klucz_rodziny, kolumny, odczytaj_strone,
                               odmowy, poczekaj_na_plik, scal_po_id, tekst, uprosc, wczytaj_historie, wczytaj_skoroszyt,
                               wczytaj_sklepy, wczytaj_warianty, wpisz_link, znajdz_produkty)
@@ -324,10 +325,13 @@ def sprawdz_strony(ceny, sklep, klucze, slugi, koniec, z_mapy=True):
     nazwa, pobieracz = sklep["domena"], Pobieracz()
     POSTEP.dodaj(nazwa, 1, 60)
     POSTEP.opisz(nazwa, "szukam stron zegarków w mapie sklepu" if z_mapy else "strony produktów z list sklepu")
+    if limit_wyczerpany(nazwa):         # limit zużyty już w etapie 1 (śledzone zegarki)
+        POSTEP.zakoncz(nazwa, "limit zapytań, reszta następnym razem")
+        return ""
     try:
         if z_mapy:
             przygotuj_strony(ceny, sklep, Szukacz(pobieracz), klucze, slugi)
-        opoznienie = max(3, pobieracz.robots(sklep["strona"]).opoznienie)
+        opoznienie = max(przerwa_sklepu(sklep["strona"]), pobieracz.robots(sklep["strona"]).opoznienie)
     except (ValueError, requests.RequestException) as blad:
         POSTEP.zakoncz(nazwa, "nie umiem tu szukać")
         return f"nie umiem sprawdzić stron produktów: {blad}"
@@ -374,6 +378,9 @@ def sprawdz_strony(ceny, sklep, klucze, slugi, koniec, z_mapy=True):
                     cena, stan, uwagi = odczytaj_strone(odp.content, "", odp.url)
             else:
                 cena, stan, uwagi = odczytaj_strone(odp.content, klucze.numer_w_adresie(klucze.glowny[klucz], link), odp.url)
+        except LimitZapytan:            # nasz własny limit (TEMPO_SKLEPOW): strona zostaje w kolejce na jutro
+            powod = "limit zapytań, reszta następnym razem"
+            break
         except SklepOdmawia as blad:
             print(f"  !! {nazwa}: {blad}", flush=True)
             ceny.zanotuj_blad(link, nazwa, klucz, str(blad))
