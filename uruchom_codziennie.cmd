@@ -1,17 +1,16 @@
 @echo off
-rem Uruchamiane codziennie o 12:00 przez Harmonogram zadan Windows (zadanie "Porownywarka cen zegarkow").
+rem Uruchamiane przez Harmonogram zadan Windows (zadanie "Porownywarka cen zegarkow") przy logowaniu
+rem i przy odblokowaniu komputera (od 31.12.2026; wczesniej codziennie o 12:00). Pelny przebieg idzie raz dziennie:
+rem gdy w logi\przebiegi.txt jest juz dzisiejszy "pelny przebieg | OK", start konczy sie od razu (wysyla tylko zalegly commit).
+rem Sprawdza to Python, bo od 26.12.2026 zapisy cmd do folderu logi bywaja blokowane (Avast) - dawny logi\ostatni_udany.txt stal.
 rem Okno mozna zamknac albo przerwac Ctrl+C - skrypt zapisuje to, co juz sprawdzil.
 rem Slad kazdego uruchomienia: logi\przebiegi.txt (linie "Harmonogram" dopisuje ten plik, reszte skrypt).
 rem Po udanym przebiegu historia_cen.xlsx idzie na GitHuba (commit + push), a aplikacja online sama sie odswieza.
-rem Zadanie startuje o 12:00 (od 22.12.2026 tylko wtedy; wczesniej takze 16:00 i 20:00 jako zapas).
-rem Po udanym przebiegu data trafia do logi\ostatni_udany.txt i kolejne starty tego dnia od razu sie koncza.
 cd /d "%~dp0"
 title Porownywarka cen zegarkow
 if not exist logi mkdir logi
-set DZIS=
-if exist logi\ostatni_udany.txt set /p DZIS=<logi\ostatni_udany.txt
-if "%DZIS%"=="%date%" (
-    >> logi\przebiegi.txt echo %date% %time:~0,5% Harmonogram: dzis byl juz udany przebieg, pomijam
+"C:\Users\kacpe\anaconda3\python.exe" -B -c "import datetime, os, re, sys; p = 'logi/przebiegi.txt'; t = open(p, encoding='utf-8', errors='replace').read() if os.path.exists(p) else ''; sys.exit(0 if re.search('^' + datetime.date.today().isoformat() + r' .*pe.ny przebieg \| OK \|', t, re.M) else 1)"
+if not errorlevel 1 (
     call :dopchnij
     goto :eof
 )
@@ -19,7 +18,6 @@ if "%DZIS%"=="%date%" (
 "C:\Users\kacpe\anaconda3\python.exe" porownaj_zegarki.py
 set KOD=%errorlevel%
 >> logi\przebiegi.txt echo %date% %time:~0,5% Harmonogram: koniec, kod %KOD%
-if "%KOD%"=="0" > logi\ostatni_udany.txt echo %date%
 if "%KOD%"=="0" call :wyslij
 if not "%KOD%"=="0" (
     echo.
